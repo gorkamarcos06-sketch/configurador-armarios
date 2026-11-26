@@ -379,6 +379,7 @@ tfoot td{border:0;font-weight:700;font-size:1.05rem;padding-top:12px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Reflector.js"></script>
 <script>
 /* maquetación: izquierda el visor 3D/2D; derecha las pestañas de configuración */
 (()=>{const main=document.querySelector('.main'),side=document.createElement('aside');side.id='side';side.className='side';
@@ -1142,7 +1143,7 @@ function initMats(){
   M.alu=new THREE.MeshStandardMaterial({color:col('#b8bbbe'),metalness:.9,roughness:.28});
   M.gap=new THREE.MeshStandardMaterial({color:col('#24211e'),roughness:.9});
   M.glass=new THREE.MeshPhysicalMaterial({color:col('#4a3b2f'),roughness:.04,metalness:0,transparent:true,opacity:.5,envMapIntensity:1.6,depthWrite:false});
-  M.mirror=new THREE.MeshStandardMaterial({color:col('#cfd9dc'),metalness:.45,roughness:.06,envMapIntensity:1.8});
+  M.mirror=new THREE.MeshStandardMaterial({color:col('#e4ebec'),metalness:1,roughness:.03,envMapIntensity:1.25});
   M.frameDark=new THREE.MeshStandardMaterial({color:col('#232221'),metalness:.6,roughness:.4});
   M.chrome=new THREE.MeshStandardMaterial({color:col('#d9dcde'),metalness:1,roughness:.15});
   const ao=document.createElement('canvas');ao.width=ao.height=256;const ag=ao.getContext('2d');
@@ -1287,14 +1288,24 @@ function buildLeaf2(pv,f,w,h,dir,i,o={}){
   if(sh==='newport'){const fr=Math.min(7,w*.15,h*.12);
     lb(w,fr,th,cx,h/2-fr/2,0,fm);lb(w,fr,th,cx,-h/2+fr/2,0,fm);lb(fr,h-2*fr,th,cx-w/2+fr/2,0,0,fm);lb(fr,h-2*fr,th,cx+w/2-fr/2,0,0,fm);
     lb(w-2*fr,h-2*fr,th*.55,cx,0,-th*.22,fm);lb(w-2*fr-2.4,h-2*fr-2.4,th*.8,cx,0,-th*.1,fm);}
-  if(sh==='espejo'){lb(w,h,th,cx,0,0,M.f_riga_blanca);lb(w-1,h-1,.4,cx,0,th/2+.2,M.mirror);front=th/2+.4;}
+  if(sh==='espejo'){lb(w,h,th,cx,0,0,M.f_riga_blanca);front=th/2+.4;
+    /* luna de verdad (refleja la habitación); en bajo consumo, cristal metalizado */
+    const mp=mirrorPlane(w-1,h-1);if(mp){mp.position.set(cx,0,th/2+.4);mp.userData.i=i;pv.add(mp);lb(w-.6,h-.6,.12,cx,0,th/2+.08,M.alu||M.mirror,false);}
+    else lb(w-1,h-1,.4,cx,0,th/2+.2,M.mirror);}
   if(sh==='samara'){const fr=2.5,fd=M.frameDark;lb(w,fr,th,cx,h/2-fr/2,0,fd);lb(w,fr,th,cx,-h/2+fr/2,0,fd);lb(fr,h-2*fr,th,cx-w/2+fr/2,0,0,fd);lb(fr,h-2*fr,th,cx+w/2-fr/2,0,0,fd);
     lb(w-2*fr+.6,h-2*fr+.6,.5,cx,0,0,M.fglass,false);lb(.9,h*.4,1.4,dir>0?w-1.2:-w+1.2,0,th/2+.6,M.black);}
   if(sh==='slide4'){const pm=f==='espejo'?M.mirror:fm;for(let k=0;k<4;k++)lb(w-2.4,h/4-.35,th,cx,-h/2+h/8+k*h/4,0,pm);
+    if(f==='espejo'){const mp=mirrorPlane(w-2.6,h-.6);if(mp){mp.position.set(cx,0,th/2+.8);mp.userData.i=i;pv.add(mp);for(let k=1;k<4;k++)lb(w-2.4,.35,.1,cx,-h/2+k*h/4,th/2+.86,M.gap,false);}}
     const pf=M['prof_'+state.slideProf];lb(1.2,h,th+.6,cx-w/2+.6,0,0,pf);lb(1.2,h,th+.6,cx+w/2-.6,0,0,pf);}
   if(!o.noHandle&&!o.slide&&sh!=='samara'){const vh=state.handle.orient!=='h';handle3D(pv,i,dir*(vh?w-3.5:w-12),o.hy||0,front,vh);}
 }
 
+/* espejo de verdad: refleja la habitación, el armario y la decoración en tiempo real */
+function mirrorPlane(w,h){
+  if(state.lite||!THREE.Reflector||!G)return null;
+  const k=Math.min(6,1100/h),r=new THREE.Reflector(new THREE.PlaneGeometry(w,h),{textureWidth:Math.round(w*k),textureHeight:Math.round(h*k),color:0x7b8486,clipBias:0});
+  r.material.fragmentShader=r.material.fragmentShader.replace(/}\s*$/,'  #include <tonemapping_fragment>\n  #include <encodings_fragment>\n}');
+  r.material.needsUpdate=true;r.isMirror=true;return r;}
 function puller(g,out){const p=new THREE.Group();p.userData={kind:'pull',base:0,out};p.position.z=state.open?out:0;g.add(p);G.doors.push(p);return p;}
 function garments3D(par,i,x0,iw,ry,len,D,pal){
   const n=Math.max(2,Math.floor(iw/6.5));
@@ -1426,7 +1437,7 @@ function buildModule(g,m,i,ctr){
 function build3D(){
   initFinMats();
   const {root}=G,css=getComputedStyle(document.documentElement);
-  root.children.slice().forEach(c=>{root.remove(c);c.traverse(o=>{if(o.geometry)o.geometry.dispose();});});
+  root.children.slice().forEach(c=>{root.remove(c);c.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.isMirror){o.getRenderTarget().dispose();o.material.dispose();}});});
   G.doors=[];G.leds=[];G.side.visible=false;
   if(!G.left){G.left=new THREE.Group();G.scene.add(G.left);
     const lw=new THREE.Mesh(new THREE.PlaneGeometry(3000,700),M.wall);lw.rotation.y=Math.PI/2;lw.position.set(-2,350,1498);lw.receiveShadow=true;G.left.add(lw);
