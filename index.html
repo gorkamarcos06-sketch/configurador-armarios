@@ -484,8 +484,16 @@ const hOf=(m,t)=>t==='balda'&&custom(m)?3.2:ITEMS[t].h;
 const used=m=>m.items.reduce((a,t)=>a+hOf(m,t),0);
 const usedReal=m=>m.items.reduce((a,t)=>a+(isSp(t)?0:hOf(m,t)),0);
 const realItems=m=>m.items.filter(t=>!isSp(t));
-const rIdx=()=>state.mods.findIndex(isR);
-const isL80=i=>i>0&&isR(state.mods[i-1]);
+const isRL=m=>isR(m)&&m.side!=='der',isRR=m=>isR(m)&&m.side==='der';
+const rIdx=()=>state.mods.findIndex(isRL),rRIdx=()=>state.mods.findIndex(isRR);
+/* módulo de 80 unido a un rincón: a la derecha del rincón izquierdo o a la izquierda del rincón derecho */
+const isL80=i=>(i>0&&isRL(state.mods[i-1]))||(i>=0&&i<state.mods.length-1&&isRR(state.mods[i+1]));
+const blindK=(i,n)=>i>=0&&i<state.mods.length-1&&isRR(state.mods[i+1])?n-1:0;
+const CORNER={izq:96,der:94,gap:15.8};
+function linksOK(){const ms=state.mods,c=rIdx(),d=rRIdx();
+  if(c>=0){const n=ms[c+1];if(!n||isR(n)||n.w!==80)return false;}
+  if(d>=0){const p=ms[d-1];if(!p||isR(p)||p.w!==80||d-1===c+1)return false;if(c>=0&&d<c)return false;}
+  return true;}
 function allowed(m,t){if(isSp(t))return true;if(isR(m))return t==='balda'||t==='barra';return !!ITEMS[t].ok(m);}
 const fits=(m,t)=>allowed(m,t)&&usedReal(m)+hOf(m,t)<=avail(m)+.01;
 function norm(m){let it=[...m.items.filter(t=>t==='cajon_ext'),...m.items.filter(t=>t!=='cajon_ext')];
@@ -532,10 +540,15 @@ function setDim(m,key,val){
 }
 function normAll(){
   const ms=state.mods;let c=-1;
-  ms.forEach((m,i)=>{if(isR(m)){if(c<0)c=i;else m.type='normal';}});
+  let dd=-1;ms.forEach((m,i)=>{if(!isR(m))return;if(m.side==='der'){if(dd<0)dd=i;else m.type='normal';}else{if(c<0)c=i;else m.type='normal';}});
+  if(c>=0&&dd>=0&&dd<c){ms[dd].side='izq';ms[dd].type='normal';dd=-1;}
   if(c>=0){const r=ms[c];r.w=40;r.d=54;if(r.h<204.8)r.h=204.8;r.base='zocalo';
-    let n=ms[c+1];if(!n){n=newMod({color:r.color});ms.splice(c+1,0,n);}
+    let n=ms[c+1];if(!n||isR(n)){n=newMod({color:r.color});ms.splice(c+1,0,n);}
     Object.assign(n,{type:'normal',w:80,h:r.h,d:54,base:'zocalo'});}
+  dd=ms.findIndex(isRR);
+  if(dd>=0){const r=ms[dd];r.w=40;r.d=54;if(r.h<204.8)r.h=204.8;r.base='zocalo';
+    let p=ms[dd-1];if(!p||isR(p)||(c>=0&&dd-1===c+1)){p=newMod({color:r.color});ms.splice(dd,0,p);}
+    Object.assign(p,{type:'normal',w:80,h:r.h,d:54,base:'zocalo'});}
   ms.forEach(m=>{if(!m.bv){if(custom(m))m.items=m.items.flatMap(t=>t==='barra'?['esp:80.4','barra']:[t]);m.bv=2;}m.panels=m.panels||{};m.leds=m.leds||{};m.dfin=m.dfin||'riga_blanca';m.ifront=m.ifront||'blanco';
     if(!isR(m)&&!modOK(m.w,m.h,m.d))setDim(m,'h',m.h);
     if(m.h<204.8&&m.base==='zocalo')m.base='suelo';
@@ -547,9 +560,10 @@ function normAll(){
   if(!HANDLES[state.handle.model])state.handle.model='nino';state.handle.fin=HANDLES[state.handle.model].fin;
 }
 /* recorrido: pared izquierda (antes del rincón) y pared del fondo (rincón en adelante) */
-function runs(){const c=rIdx();let a=0,b=0;
-  state.mods.forEach((m,i)=>{if(c<0||i>c)a+=m.w;else if(i===c){b+=93.7;a+=15.8;}else b+=m.w;});
-  return {a,b,c};}
+function runs(){const c=rIdx(),d=rRIdx();let a=0,b=0,b2=0;
+  state.mods.forEach((m,i)=>{if(c>=0&&i<c)b+=m.w;else if(i===c){b+=CORNER.izq;a+=CORNER.gap;}
+    else if(d>=0&&i===d){b2+=CORNER.der;a+=CORNER.gap;}else if(d>=0&&i>d)b2+=m.w;else a+=m.w;});
+  return {a,b,b2,c,d};}
 
 /* ===================== PRECIOS Y LISTA DE COMPRA ===================== */
 /* ===== Referencias y precios reales de leroymerlin.es (consultados el 16/11/2026). [ref, precio €] ===== */
@@ -644,14 +658,14 @@ function bom(mods,lots=true){
   const list=[];mods.forEach(m=>{list.push(m);if(hasTop(m))list.push(altMod(m));});
   list.forEach(m=>{
     const i=state.mods.indexOf(m),k=m.color==='roble'?P.roble:1,col=m.color==='roble'?'efecto roble':'blanco',AL=m.alt?' (altillo)':'';
-    if(isR(m))add('Módulos',`Módulo de rincón (ángulo izquierdo) 40 × ${cm(m.h)} × 54 · ${col}`,1,X(`rinc|${m.color}|${m.h}`,P.rincon[m.h]*k));
+    if(isR(m))add('Módulos',`Módulo de rincón (ángulo ${isRR(m)?'derecho':'izquierdo'}) 40 × ${cm(m.h)} × 54 · ${col}`,1,X(`rinc|${m.color}|${m.h}`,P.rincon[m.h]*k));
     else add('Módulos',`${m.d===28?'Módulo de librería':'Módulo de armario'} ${m.w} × ${cm(m.h)} × ${m.d}${AL} · ${col}`,1,X(`mod|${m.color}|${m.w}|${m.h}|${m.d}`,P.mod[m.h][m.w]*P.fondo[m.d]*k));
     if(m.base==='patas'){add('Patas',`Set 2 patas Leo · ${state.legFin}`,2,X(`leo|${state.legFin}`,P.leo));if(m.h===38.4)add('Patas','Pata de refuerzo · negro',1,X('refpata',P.refPata));}
     const dp=doorPlan(m);
     if(!dp.slide&&m.finish!=='none')dp.stack.forEach(s=>{
       add('Puertas abatibles',`Puerta ${FIN[m.finish].name} ${cm(dp.lw)} × ${cm(s.h)}${isR(m)?' (rincón)':AL}`,dp.n,isR(m)&&LM[`doorR|${m.finish}|${m.h}`]?X(`doorR|${m.finish}|${m.h}`,0):X(doorKey(m.finish,dp.lw,s.h),doorPrice(m.finish,dp.lw,s.h)));
       for(let q=0;q<dp.n;q++){
-        if(isR(m)||(isL80(i)&&q===0&&s.y===0)){add('Bisagras','Set 4 bisagras angulares 2 amortiguadas',1,X('hinge|ang',P.hinge.ang));}
+        if(isR(m)||(isL80(i)&&q===blindK(i,dp.n)&&s.y===0)){add('Bisagras','Set 4 bisagras angulares 2 amortiguadas',1,X('hinge|ang',P.hinge.ang));}
         else{const [n,key,u]=hingeLine(m.finish,s.mh);add('Bisagras',n,1,X(key,u));}
         if(m.finish!=='samara'&&!isR(m))nHandleDoors++;
       }});
@@ -761,7 +775,7 @@ function faceSVG(m,x,i,view){
   if(view==='puertas'){
     if(dp.slide){}
     else dp.stack.forEach(st=>{const yt=H-st.y-st.h-.15;
-      for(let k=0;k<dp.n;k++){const lx=dp.n===2?x+.15+k*(w/2):x+(w-dp.lw)/2,side=dp.n===2?(k===0?'right':'left'):(isR(m)?'right':(i%2?'left':'right'));
+      for(let k=0;k<dp.n;k++){const lx=dp.n===2?x+.15+k*(w/2):x+(w-dp.lw)/2,side=dp.n===2?(k===0?'right':'left'):(isR(m)?(isRR(m)?'left':'right'):(i%2?'left':'right'));
         s+=leaf2D(m.finish,lx,yt,dp.lw,st.h,side,{noHandle:isR(m),hy:Math.min(st.h-12,Math.max(12,st.y+st.h-105))});}});
     if(dp.open&&nExt(m)&&m.finish!=='none'){const top=T,hh=H-zh-nExt(m)*FD-T;s+=R(x+.6,top,w-1.2,hh-.6,'rgba(255,255,255,.12)','stroke="#c2410c" stroke-width=".6" stroke-dasharray="2.5 1.5"')+(i>=0?TXT(x+w/2,top+8,'sin puerta',3.6,'#c2410c'):'');}
     z.filter(q=>q.t==='cajon_ext').forEach(q=>{const yb=H-zh-(q.k+1)*FD;s+=item2D('cajon_ext',x+T,w-2*T,yb-T,yb+FD,m,x,w);});
@@ -780,9 +794,9 @@ function moduleSVG(m,x,i,view,Hmax){
   return s+'</g>';
 }
 function renderCanvas(){
-  const ms=state.mods,W=ms.reduce((a,m)=>a+m.w,0),H=Math.max(...ms.map(m=>fullH(m)+lift(m))),{a,b,c}=runs();
+  const ms=state.mods,W=ms.reduce((a,m)=>a+m.w,0),H=Math.max(...ms.map(m=>fullH(m)+lift(m))),{a,b,b2,c,d}=runs();
   const OFF=wallOff();let x=0,body='';
-  ms.forEach((m,i)=>{body+=moduleSVG(m,x,i,state.view,H);x+=m.w;
+  ms.forEach((m,i)=>{if(i===d&&d>=0)body+=`<line x1="${x}" y1="-5" x2="${x}" y2="${H+3}" stroke="#a8723a" stroke-width=".6" stroke-dasharray="2 1.5"/>`;body+=moduleSVG(m,x,i,state.view,H);x+=m.w;
     if(i===c)body+=`<line x1="${x}" y1="-5" x2="${x}" y2="${H+3}" stroke="#a8723a" stroke-width=".6" stroke-dasharray="2 1.5"/>`;});
   if(state.view==='puertas'&&state.apertura==='corredera'&&!slideCheck()){
     const sh=state.slideFin==='newport'?230.1:224.4,top=H-ms[0].h+(ms[0].h-sh)/2;let sx=0;
@@ -791,7 +805,7 @@ function renderCanvas(){
   }
   const tick=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="stroke:var(--muted)" stroke-width=".3"/>`;
   const dims=tick(0,-10,W,-10)+tick(0,-13,0,-7)+tick(W,-13,W,-7)
-    +TXT(W/2,-13,c<0?`${W} cm`:`Pared izquierda ${cm(b)} cm · pared del fondo ${cm(a)} cm (alzado desplegado)`,5,'var(--ink)')
+    +TXT(W/2,-13,c<0&&d<0?`${W} cm`:[c>=0?`Pared izquierda ${cm(b)} cm`:'',`pared del fondo ${cm(a)} cm`,d>=0?`pared derecha ${cm(b2)} cm`:''].filter(Boolean).join(' · ')+' (alzado desplegado)',5,'var(--ink)')
     +tick(-10,0,-10,H)+tick(-13,0,-7,0)+tick(-13,H,-7,H)
     +`<text transform="translate(-13 ${H/2}) rotate(-90)" text-anchor="middle" style="fill:var(--ink);font:500 5px 'JetBrains Mono',monospace">${cm(H)} cm</text>`;
   const RMv=room();let rm='',VW=W,top=-22;
@@ -889,7 +903,8 @@ function guideHTML(m,i){
 const seg=(act,opts,cur)=>`<div class="seg">${opts.map(([v,l,dis,tt])=>`<button data-act="${act}" data-v="${v}" aria-pressed="${String(v)===String(cur)}" ${dis?'disabled':''} ${tt?`title="${tt}"`:''}>${l}</button>`).join('')}</div>`;
 function notesFor(m,i){
   const n=[];
-  if(isR(m))n.push('El rincón es un «ángulo izquierdo»: va siempre a la izquierda de un módulo de 80 de la misma altura, con zócalo. Deja 15,8 cm entre la pared y el módulo de 80. Incluye 2 baldas.');
+  if(isRL(m))n.push('Rincón izquierdo: va a la izquierda de un módulo de 80 de la misma altura, con zócalo. Ocupa 96 cm en la pared izquierda y deja 15,8 cm entre la pared y el módulo de 80. Incluye 2 baldas.');
+  if(isRR(m))n.push('Rincón derecho: va a la derecha de un módulo de 80 de la misma altura, con zócalo. Ocupa 94 cm en la pared derecha y deja 15,8 cm entre la pared y el módulo de 80. Incluye 2 baldas.');
   if(isL80(i))n.push('Módulo de 80 unido al rincón: ancho, alto, fondo y zócalo fijos.');
   if(m.d===28)n.push('Los módulos de 28 cm de fondo incluyen 4 baldas.');
   if(m.h>64&&m.base==='patas')n.push('Los módulos de más de 64 cm deben fijarse a la pared.');
@@ -910,7 +925,7 @@ function renderPanel(){
       <button class="btn" data-act="move" data-v="-1" ${i===0||lock||(ci>=0&&i===ci+2&&ci===0)?'disabled':''} aria-label="Mover a la izquierda">←</button>
       <button class="btn" data-act="move" data-v="1" ${i===n-1||lock?'disabled':''} aria-label="Mover a la derecha">→</button>
     </div></div>
-  <div class="field"><span class="tlabel">Tipo</span>${seg('type',[['normal','Módulo básico',isL80(i)],['rincon','Módulo de rincón',!(ci<0||ci===i)||isL80(i),'Solo uno, y necesita un módulo a su derecha']],m.type)}</div>
+  <div class="field"><span class="tlabel">Tipo</span>${seg('type',[['normal','Módulo básico',isL80(i)],['rincon','Rincón izquierdo',!(ci<0||ci===i)||isL80(i),'Esquina izquierda: va con un módulo de 80 a su derecha'],['rinconD','Rincón derecho',!(rRIdx()<0||rRIdx()===i)||isL80(i)||(ci>=0&&i<ci),'Esquina derecha: va con un módulo de 80 a su izquierda']],isRR(m)?'rinconD':m.type)}</div>
   ${isR(m)?'':`<div class="field"><span class="tlabel">Ancho</span>${seg('w',WS.map(w=>[w,w+' cm',lock]),m.w)}</div>`}
   <div class="field"><span class="tlabel">Alto</span>${seg('h',HS.map(h=>[h,cm(h),(isL80(i))||(isR(m)&&h<204.8)]),m.h)}</div>
   ${isR(m)?'':`<div class="field"><span class="tlabel">Fondo</span>${seg('d',DS.map(d=>[d,d+' cm',lock]),m.d)}</div>`}
@@ -990,7 +1005,7 @@ function renderSummary(){
   document.getElementById('total').textContent=eur.format(D.fin);
   renderDto(D);
   const {a,b,c}=runs();
-  document.getElementById('dims').textContent=c<0?`${state.mods.length} módulos · ${a} cm de ancho`:`${state.mods.length} módulos · en L: ${cm(b)} + ${cm(a)} cm`;
+  const R2=runs();document.getElementById('dims').textContent=c<0&&R2.d<0?`${state.mods.length} módulos · ${a} cm de ancho`:`${state.mods.length} módulos · ${R2.c>=0&&R2.d>=0?'en U':'en L'}: ${[R2.c>=0?cm(b):'',cm(a),R2.d>=0?cm(R2.b2):''].filter(Boolean).join(' + ')} cm`;
 }
 /* ===================== MENÚ CON CLIC DERECHO SOBRE UN MÓDULO ===================== */
 function closeCtx(){const c=document.getElementById('ctxm');if(c)c.remove();}
@@ -1372,7 +1387,7 @@ function pinHoles(g,m,i){const D=m.d,ih=m.h-zH(m)-2*T-6,y=zH(m)+T+3+ih/2;
 function buildModule(g,m,i,ctr){
   const H=m.h,D=m.d,w=m.w,fm=M[m.color],cx=w/2,zh=zH(m);
   const add=(...a)=>box3(...a,i,g);
-  add(T,H,D,T/2,H/2,D/2,fm);if(!isR(m))add(T,H,D,w-T/2,H/2,D/2,fm);
+  if(!isRR(m))add(T,H,D,T/2,H/2,D/2,fm);if(!isRL(m))add(T,H,D,w-T/2,H/2,D/2,fm);
   add(w-2*T,T,D,cx,H-T/2,D/2,fm);add(w-2*T,T,D-2,cx,zh+T/2,(D-2)/2,fm);
   backPanel(add,m,w-2*T,H-zh-2*T,cx,(H+zh)/2,.3);
   if(zh)add(w-2*T,zh,T,cx,zh/2,D-4,fm);
@@ -1383,8 +1398,8 @@ function buildModule(g,m,i,ctr){
   if(!dp.slide)dp.stack.forEach(s=>{
     const cy=s.y+.15+s.h/2;
     for(let k=0;k<dp.n;k++){
-      if(isL80(i)&&k===0&&s.y<1)continue;
-      const lx=dp.n===2?.15+k*(w/2):(w-dp.lw)/2,side=dp.n===2?(k===0?'right':'left'):(isR(m)?'right':(i%2?'left':'right')),hingeL=side==='right';
+      if(isL80(i)&&k===blindK(i,dp.n)&&s.y<1)continue;
+      const lx=dp.n===2?.15+k*(w/2):(w-dp.lw)/2,side=dp.n===2?(k===0?'right':'left'):(isR(m)?(isRR(m)?'left':'right'):(i%2?'left':'right')),hingeL=side==='right';
       const pv=new THREE.Group();pv.position.set(hingeL?lx:lx+dp.lw,cy,D+1.1);
       buildLeaf2(pv,m.finish,dp.lw,s.h,hingeL?1:-1,i,{noHandle:isR(m),hy:Math.max(-s.h/2+12,Math.min(s.h/2-12,105-cy-lift(m)))});
       pv.userData.open=hingeL?-1.75:1.75;pv.rotation.y=state.open?pv.userData.open:0;g.add(pv);G.doors.push(pv);
@@ -1413,7 +1428,7 @@ function build3D(){
   if(!G.left){G.left=new THREE.Group();G.scene.add(G.left);
     const lw=new THREE.Mesh(new THREE.PlaneGeometry(3000,700),M.wall);lw.rotation.y=Math.PI/2;lw.position.set(-2,350,1498);lw.receiveShadow=true;G.left.add(lw);
     const ls=new THREE.Mesh(new THREE.BoxGeometry(1.4,8,3000),M.skirt);ls.position.set(-1.3,4,1498);G.left.add(ls);}
-  const {a,c}=runs(),RM=room(),XL=RM.on?-RM.w/2:-a/2,ctr={li:0};
+  const {a,c,d}=runs(),RM=room(),XL=RM.on?-RM.w/2:-a/2,ctr={li:0};
   G.left.visible=c>=0||RM.on;G.left.position.x=XL;
   if(!G.right){G.right=new THREE.Group();G.scene.add(G.right);
     const rw=new THREE.Mesh(new THREE.PlaneGeometry(3000,700),M.wall);rw.rotation.y=-Math.PI/2;rw.position.set(2,350,1498);rw.receiveShadow=true;G.right.add(rw);
@@ -1421,12 +1436,14 @@ function build3D(){
   G.right.visible=RM.on;G.right.position.x=RM.on?RM.w/2:0;
   G.sun.position.set(-a*.18-90,470,400);G.sun.target.position.set(0,100,30);
   {const sc=G.sun.shadow.camera,e=Math.max(a,runs().b)/2+140;Object.assign(sc,{left:-e,right:e,top:e,bottom:-e});sc.updateProjectionMatrix();}
-  let x=c>=0?XL+15.8:(RM.on?XL+wallOff():-a/2),zc=93.7;
+  let x=c>=0?XL+CORNER.gap:(RM.on?XL+wallOff():-a/2),zc=CORNER.izq;
   const place=(m,i)=>{
     const g=new THREE.Group();let bb;g.userData.mi=i;G.groups.push(g);
     if(c>=0&&i<=c){g.rotation.y=Math.PI/2;
-      if(i===c)g.position.set(XL,lift(m),93.7);
-      else{let z=93.7;for(let j=c-1;j>=i;j--)z+=state.mods[j].w;g.position.set(XL,lift(m),z);}}
+      if(i===c)g.position.set(XL,lift(m),CORNER.izq);
+      else{let z=CORNER.izq;for(let j=c-1;j>=i;j--)z+=state.mods[j].w;g.position.set(XL,lift(m),z);}}
+    else if(d>=0&&i>=d){g.rotation.y=-Math.PI/2;
+      let z=i===d?CORNER.der-40:CORNER.der;for(let j=d+1;j<i;j++)z+=state.mods[j].w;g.position.set(XL+a,lift(m),z);}
     else{g.position.set(x,lift(m),0);x+=m.w;}
     bb=buildModule(g,m,i,ctr);
     {const bl=new THREE.Mesh(new THREE.PlaneGeometry(m.w*1.45,m.d*1.45),M.blob);bl.rotation.x=-Math.PI/2;bl.position.set(m.w/2,-lift(m)+.06,m.d/2);bl.renderOrder=-1;g.add(bl);}
@@ -1434,9 +1451,9 @@ function build3D(){
     root.add(g);
   };
   G.groups=[];state.mods.forEach(place);
-  {const P0=state.place||{},noR=c<0;G.root.position.set(noR&&!RM.on?(P0.dx||0):0,0,noR?(P0.dz||0):0);}
+  {const P0=state.place||{},noR=c<0&&d<0;G.root.position.set(noR&&!RM.on?(P0.dx||0):0,0,noR?(P0.dz||0):0);}
   /* habitación cerrada tipo IKEA: pared izquierda y derecha fijas; el armario se mueve dentro */
-  {let L,Rr;if(c>=0){L=XL;Rr=XL+a+170;}else{const hw=Math.max(a/2+150,200);L=-hw;Rr=hw;const lim=hw-a/2-4;G.root.position.x=Math.max(-lim,Math.min(lim,G.root.position.x));}
+  {let L,Rr;if(c>=0||d>=0){L=c>=0?XL:XL-170;Rr=d>=0?XL+a:XL+a+170;}else{const hw=Math.max(a/2+150,200);L=-hw;Rr=hw;const lim=hw-a/2-4;G.root.position.x=Math.max(-lim,Math.min(lim,G.root.position.x));}
    G.left.position.x=L;G.right.position.x=Rr;G.left.visible=G.right.visible=true;G.roomX=[L,Rr];
    G.root.updateMatrixWorld(true);const bx=new THREE.Box3();G.groups.forEach(g=>bx.union(new THREE.Box3().setFromObject(g)));
    const D=Math.max(470,(bx.isEmpty()?0:bx.max.z)+290),H=265;G.room={L,R:Rr,D,H};roomShell();}
@@ -1891,6 +1908,8 @@ function dims3D(){
   const sd=textSprite(`${dz} cm`,true);sd.position.set(dx+4,y-4,all.max.z-dz/2);D.add(sd);
   if(c>=0){const zl=all.min.z,zr=all.max.z;const xl=all.min.x-4;
     dimLine(D,new THREE.Vector3(xl,y,zl),new THREE.Vector3(xl,y,zr));const sb=textSprite(`${cm(b)} cm`,true);sb.position.set(xl,y+6,(zl+zr)/2);D.add(sb);}
+  if(runs().d>=0){const zl=all.min.z,zr=all.max.z,xr=all.max.x+4,b2=runs().b2;
+    dimLine(D,new THREE.Vector3(xr,y,zl),new THREE.Vector3(xr,y,zr));const s2=textSprite(`${cm(b2)} cm`,true);s2.position.set(xr,y+6,(zl+zr)/2);D.add(s2);}
   G.dirty=4;
 }
 function camView(k){if(!G)return;const all=new THREE.Box3();(G.groups||[]).forEach(g=>all.union(new THREE.Box3().setFromObject(g.userData.body||g)));if(all.isEmpty())return;
@@ -1906,7 +1925,8 @@ const locked=i=>isR(state.mods[i])||isL80(i);
 function dropIndexFromX(xs,from){/* xs = centros de los módulos; devuelve índice de destino */
   let k=0;state.mods.forEach((m,i)=>{if(i!==from&&xs.x>xs.c[i])k++;});
   const c=rIdx();if(c>=0&&k===c+1)k=c+2>state.mods.length?c:c+2;if(c>=0&&k===c&&from>c)k=c;return Math.max(0,Math.min(state.mods.length-1,k));}
-function moveModule(from,to){if(from===to||locked(from))return;const b=JSON.stringify(pickDesign());const [m]=state.mods.splice(from,1);state.mods.splice(to,0,m);state.sel=to;trackUndo(b);render();toast(`Módulo movido a la posición ${to+1}.`,'Deshacer',undo);}
+function moveModule(from,to){if(from===to||locked(from))return;const b=JSON.stringify(pickDesign());const [m]=state.mods.splice(from,1);state.mods.splice(to,0,m);state.sel=to;
+  if(!linksOK()){applyDesign(JSON.parse(b));render();toast('Ahí no: el rincón va siempre pegado a su módulo de 80.');return;}trackUndo(b);render();toast(`Módulo movido a la posición ${to+1}.`,'Deshacer',undo);}
 let DRAG=null,SWALLOW=false;
 document.addEventListener('click',e=>{if(SWALLOW){e.stopPropagation();e.preventDefault();SWALLOW=false;}},true);
 document.addEventListener('pointerdown',e=>{
@@ -1975,7 +1995,7 @@ function drag3DInit(){
     trackUndo(b);render();toast(`Armario colocado${RM.on?` a ${cm(wallOff())} cm de la pared izquierda`:''}${P0.dz?` y a ${P0.dz} cm de la pared del fondo`:' contra la pared del fondo'}.`,'Deshacer',undo);},true);
   el.addEventListener('pointerdown',e=>{if(e.button!==0)return;ray.setFromCamera(ndc(e),G.camera);
     const hit=ray.intersectObjects(G.root.children,true).find(h=>h.object.userData.i!==undefined);if(!hit)return;const i=hit.object.userData.i;
-    if(i!==state.sel||locked(i)||rIdx()>=0&&i<rIdx())return;
+    if(i!==state.sel||locked(i)||rIdx()>=0&&i<rIdx()||rRIdx()>=0&&i>rRIdx())return;
     const g=(G.groups||[]).find(g=>g.userData.mi===i);if(!g)return;
     G.controls.enabled=false;D3={i,g,x0:g.position.x,px:hit.point.x,on:false,cx:e.clientX};el.setPointerCapture(e.pointerId);},true);
   el.addEventListener('pointermove',e=>{if(!D3)return;if(!D3.on&&Math.abs(e.clientX-D3.cx)<6)return;D3.on=true;el.style.cursor='grabbing';
@@ -1983,8 +2003,8 @@ function drag3DInit(){
     if(ray.ray.intersectPlane(pl,p)){D3.g.position.x=D3.x0+(p.x-D3.px);D3.g.position.z=8;G.dirty=3;}});
   el.addEventListener('pointerup',e=>{if(!D3)return;const d=D3;D3=null;G.controls.enabled=true;el.style.cursor='';
     if(!d.on)return;SWALLOW3=true;const cx=d.g.position.x+state.mods[d.i].w/2;
-    const xs=(G.groups||[]).filter(g=>g.userData.mi!==d.i&&!(rIdx()>=0&&g.userData.mi<=rIdx())).map(g=>g.position.x+state.mods[g.userData.mi].w/2);
-    let to=(rIdx()>=0?rIdx()+2:0)+xs.filter(x=>cx>x).length;to=Math.min(to,state.mods.length-1);
+    const xs=(G.groups||[]).filter(g=>g.userData.mi!==d.i&&!(rIdx()>=0&&g.userData.mi<=rIdx())&&!(rRIdx()>=0&&g.userData.mi>=rRIdx()-1)).map(g=>g.position.x+state.mods[g.userData.mi].w/2);
+    let to=(rIdx()>=0?rIdx()+2:0)+xs.filter(x=>cx>x).length;to=Math.min(to,rRIdx()>=0?rRIdx()-2:state.mods.length-1);
     if(to===d.i){render();return;}moveModule(d.i,to);});
 }
 let SWALLOW3=false;
@@ -2024,9 +2044,13 @@ document.addEventListener('click',e=>{
     case 'lite':state.lite=!state.lite;applyLite();toast(state.lite?'Bajo consumo activado: menos calidad, más fluido.':'Calidad alta activada.');break;
     case 'add':{const n=newMod({w:m.w===40&&!isR(m)?40:60,h:isR(m)?204.8:m.h,d:m.d,color:m.color,base:m.base,finish:m.finish,items:['balda','barra']});
       if(!modOK(n.w,n.h,n.d))setDim(n,'h',n.h);state.mods.push(n);state.sel=state.mods.length-1;state.selItem=-1;break;}
-    case 'type':if(v==='rincon'){if(rIdx()>=0&&!isR(m))return;m.type='rincon';m.items=['balda','barra','balda'];m.custom=false;
+    case 'type':if(v==='rinconD'){if(rRIdx()>=0&&!isRR(m))return;const was=isRL(m);m.type='rincon';m.side='der';m.items=['balda','barra','balda'];m.custom=false;
+        if(was){const nx=state.mods[state.sel+1];if(nx&&nx.w===80&&!isR(nx)){/* el 80 que iba a la derecha pasa a la izquierda */state.mods.splice(state.sel+1,1);state.mods.splice(state.sel,0,nx);state.sel++;}}
+        const pv=state.mods[state.sel-1];if(!(pv&&pv.w===80&&pv.d===54&&!isR(pv)&&!(state.sel-2>=0&&isRL(state.mods[state.sel-2]))))state.mods.splice(state.sel,0,newMod({w:80,h:Math.max(204.8,m.h),d:54,color:m.color,finish:m.finish,items:['balda','barra']})),state.sel++;
+        toast('Rincón derecho con su módulo de 80 a la izquierda. Ocupa 94 cm en la pared derecha.');}
+      else if(v==='rincon'){if(rIdx()>=0&&!isRL(m))return;if(isRR(m)){const pv=state.mods[state.sel-1];if(pv&&pv.w===80&&!isR(pv)){state.mods.splice(state.sel-1,1);state.mods.splice(state.sel,0,pv);state.sel--;}}m.side='izq';m.type='rincon';m.items=['balda','barra','balda'];m.custom=false;
         const nx=state.mods[state.sel+1];if(!(nx&&nx.w===80&&nx.d===54&&!isR(nx)))state.mods.splice(state.sel+1,0,newMod({w:80,h:Math.max(204.8,m.h),d:54,color:m.color,finish:m.finish,items:['balda','barra']}));
-        toast('Rincón añadido con su módulo de 80 a la derecha.');}
+        toast('Rincón izquierdo con su módulo de 80 a la derecha. Ocupa 96 cm en la pared izquierda.');}
       else m.type='normal';break;
     case 'w':setDim(m,'w',+v);break;
     case 'h':isR(m)?(m.h=+v):setDim(m,'h',+v);break;
@@ -2077,7 +2101,7 @@ document.addEventListener('click',e=>{
     case 'idel':removeAt(m,+v);return;
     case 'move':{const i0=state.sel,c=rIdx();let to=i0+(+v);
       if(c>=0){if(+v>0&&to===c)to=c+1;if(+v<0&&to===c+1)to=c;}
-      to=Math.max(0,Math.min(state.mods.length-1,to));const [mm]=state.mods.splice(i0,1);state.mods.splice(to,0,mm);state.sel=to;break;}
+      to=Math.max(0,Math.min(state.mods.length-1,to));const sv=state.mods.slice();const [mm]=state.mods.splice(i0,1);state.mods.splice(to,0,mm);state.sel=to;if(!linksOK()){state.mods=sv;state.sel=i0;toast('Ahí no: el rincón va siempre pegado a su módulo de 80.');}break;}
     case 'dup':{const n=JSON.parse(JSON.stringify(m));n.type='normal';state.mods.splice(state.sel+1,0,n);state.sel++;break;}
     case 'del':{const wasR=isR(m),k=state.sel+1;state.mods.splice(state.sel,1);state.sel=Math.min(state.sel,state.mods.length-1);state.selItem=-1;setTimeout(()=>toast(`Módulo ${k} eliminado.`,'Deshacer',undo));break;}
     default:return;
