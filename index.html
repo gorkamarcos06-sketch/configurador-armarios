@@ -541,7 +541,7 @@ function setDim(m,key,val){
 function normAll(){
   const ms=state.mods;let c=-1;
   let dd=-1;ms.forEach((m,i)=>{if(!isR(m))return;if(m.side==='der'){if(dd<0)dd=i;else m.type='normal';}else{if(c<0)c=i;else m.type='normal';}});
-  if(c>=0&&dd>=0&&dd<c){ms[dd].side='izq';ms[dd].type='normal';dd=-1;}
+  if(c>=0&&dd>=0){ms[dd].side='izq';ms[dd].type='normal';dd=-1;}/* solo hay un esquinero: izquierdo o derecho */
   if(c>=0){const r=ms[c];r.w=40;r.d=54;if(r.h<204.8)r.h=204.8;r.base='zocalo';
     let n=ms[c+1];if(!n||isR(n)){n=newMod({color:r.color});ms.splice(c+1,0,n);}
     Object.assign(n,{type:'normal',w:80,h:r.h,d:54,base:'zocalo'});}
@@ -925,7 +925,7 @@ function renderPanel(){
       <button class="btn" data-act="move" data-v="-1" ${i===0||lock||(ci>=0&&i===ci+2&&ci===0)?'disabled':''} aria-label="Mover a la izquierda">←</button>
       <button class="btn" data-act="move" data-v="1" ${i===n-1||lock?'disabled':''} aria-label="Mover a la derecha">→</button>
     </div></div>
-  <div class="field"><span class="tlabel">Tipo</span>${seg('type',[['normal','Módulo básico',isL80(i)],['rincon','Rincón izquierdo',!(ci<0||ci===i)||isL80(i),'Esquina izquierda: va con un módulo de 80 a su derecha'],['rinconD','Rincón derecho',!(rRIdx()<0||rRIdx()===i)||isL80(i)||(ci>=0&&i<ci),'Esquina derecha: va con un módulo de 80 a su izquierda']],isRR(m)?'rinconD':m.type)}</div>
+  <div class="field"><span class="tlabel">Tipo</span>${seg('type',[['normal','Módulo básico',isL80(i)],['rincon','Rincón izquierdo',(state.mods.findIndex(isR)>=0&&!isR(m))||isL80(i),'Esquina izquierda: el de 40 en la pared izquierda y el de 80 a su derecha'],['rinconD','Rincón derecho',(state.mods.findIndex(isR)>=0&&!isR(m))||isL80(i),'Esquina derecha: el de 80 a la izquierda y el de 40 en la pared derecha']],isRR(m)?'rinconD':m.type)}</div>
   ${isR(m)?'':`<div class="field"><span class="tlabel">Ancho</span>${seg('w',WS.map(w=>[w,w+' cm',lock]),m.w)}</div>`}
   <div class="field"><span class="tlabel">Alto</span>${seg('h',HS.map(h=>[h,cm(h),(isL80(i))||(isR(m)&&h<204.8)]),m.h)}</div>
   ${isR(m)?'':`<div class="field"><span class="tlabel">Fondo</span>${seg('d',DS.map(d=>[d,d+' cm',lock]),m.d)}</div>`}
@@ -2044,11 +2044,14 @@ document.addEventListener('click',e=>{
     case 'lite':state.lite=!state.lite;applyLite();toast(state.lite?'Bajo consumo activado: menos calidad, más fluido.':'Calidad alta activada.');break;
     case 'add':{const n=newMod({w:m.w===40&&!isR(m)?40:60,h:isR(m)?204.8:m.h,d:m.d,color:m.color,base:m.base,finish:m.finish,items:['balda','barra']});
       if(!modOK(n.w,n.h,n.d))setDim(n,'h',n.h);state.mods.push(n);state.sel=state.mods.length-1;state.selItem=-1;break;}
-    case 'type':if(v==='rinconD'){if(rRIdx()>=0&&!isRR(m))return;const was=isRL(m);m.type='rincon';m.side='der';m.items=['balda','barra','balda'];m.custom=false;
-        if(was){const nx=state.mods[state.sel+1];if(nx&&nx.w===80&&!isR(nx)){/* el 80 que iba a la derecha pasa a la izquierda */state.mods.splice(state.sel+1,1);state.mods.splice(state.sel,0,nx);state.sel++;}}
-        const pv=state.mods[state.sel-1];if(!(pv&&pv.w===80&&pv.d===54&&!isR(pv)&&!(state.sel-2>=0&&isRL(state.mods[state.sel-2]))))state.mods.splice(state.sel,0,newMod({w:80,h:Math.max(204.8,m.h),d:54,color:m.color,finish:m.finish,items:['balda','barra']})),state.sel++;
-        toast('Rincón derecho con su módulo de 80 a la izquierda. Ocupa 94 cm en la pared derecha.');}
-      else if(v==='rincon'){if(rIdx()>=0&&!isRL(m))return;if(isRR(m)){const pv=state.mods[state.sel-1];if(pv&&pv.w===80&&!isR(pv)){state.mods.splice(state.sel-1,1);state.mods.splice(state.sel,0,pv);state.sel--;}}m.side='izq';m.type='rincon';m.items=['balda','barra','balda'];m.custom=false;
+    case 'type':if(v==='rinconD'){if(state.mods.some(x=>isR(x)&&x!==m))return;const i0=state.sel,ms=state.mods;
+        /* compañero de 80: el que ya llevaba (si era izquierdo) o el de su izquierda */
+        let part=null;if(isRL(m)){const nx=ms[i0+1];if(nx&&nx.w===80&&!isR(nx))part=nx;}else{const pv=ms[i0-1];if(pv&&pv.w===80&&pv.d===54&&!isR(pv))part=pv;}
+        const wasR=isR(m);state.mods=ms.filter(x=>x!==m&&x!==part);m.type='rincon';m.side='der';if(!wasR){m.items=['balda','barra','balda'];m.custom=false;}
+        if(!part)part=newMod({w:80,h:Math.max(204.8,m.h),d:54,color:m.color,finish:m.finish,items:['balda','barra']});
+        state.mods.push(part,m);state.sel=state.mods.length-1;
+        toast('Esquinero a la derecha: el de 80 a la izquierda y el de 40 en la pared derecha (94 cm).');}
+      else if(v==='rincon'){if(state.mods.some(x=>isR(x)&&x!==m))return;if(isRR(m)){const pv=state.mods[state.sel-1],part=pv&&pv.w===80&&!isR(pv)?pv:null;state.mods=state.mods.filter(x=>x!==m&&x!==part);state.mods.unshift(...(part?[m,part]:[m]));state.sel=0;}m.side='izq';m.type='rincon';m.items=['balda','barra','balda'];m.custom=false;
         const nx=state.mods[state.sel+1];if(!(nx&&nx.w===80&&nx.d===54&&!isR(nx)))state.mods.splice(state.sel+1,0,newMod({w:80,h:Math.max(204.8,m.h),d:54,color:m.color,finish:m.finish,items:['balda','barra']}));
         toast('Rincón izquierdo con su módulo de 80 a la derecha. Ocupa 96 cm en la pared izquierda.');}
       else m.type='normal';break;
