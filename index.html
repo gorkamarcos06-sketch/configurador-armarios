@@ -491,7 +491,8 @@ const rIdx=()=>state.mods.findIndex(isRL),rRIdx=()=>state.mods.findIndex(isRR);
    a la derecha el de 40 va en la pared del fondo y el de 80 hace la esquina en la pared derecha */
 const isL80=i=>i>0&&isR(state.mods[i-1]);
 const blindK=()=>0;
-const CORNER={izq:96,der:94,gap:15.8};
+/* el esquinero ocupa 94 cm por el lado del de 40 y 96 cm por el lado del de 80 (16 de hueco + 80) */
+const CORNER={izq:94,der:94,gap:16};
 function linksOK(){const ms=state.mods,c=rIdx(),d=rRIdx();
   if(c>=0){const n=ms[c+1];if(!n||isR(n)||n.w!==80)return false;}
   if(d>=0){const n=ms[d+1];if(!n||isR(n)||n.w!==80)return false;if(c>=0&&d<=c+1)return false;}
@@ -905,8 +906,8 @@ function guideHTML(m,i){
 const seg=(act,opts,cur)=>`<div class="seg">${opts.map(([v,l,dis,tt])=>`<button data-act="${act}" data-v="${v}" aria-pressed="${String(v)===String(cur)}" ${dis?'disabled':''} ${tt?`title="${tt}"`:''}>${l}</button>`).join('')}</div>`;
 function notesFor(m,i){
   const n=[];
-  if(isRL(m))n.push('Rincón izquierdo: va a la izquierda de un módulo de 80 de la misma altura, con zócalo. Ocupa 96 cm en la pared izquierda y deja 15,8 cm entre la pared y el módulo de 80. Incluye 2 baldas.');
-  if(isRR(m))n.push('Esquinero a la derecha: el de 40 va delante, en la pared del fondo, y a su lado el de 80 hace la esquina en la pared derecha (a 15,8 cm de la pared del fondo). Ocupa 94 cm en la pared del fondo. Incluye 2 baldas.');
+  if(isRL(m))n.push('Rincón izquierdo: va a la izquierda de un módulo de 80 de la misma altura, con zócalo. Ocupa 94 cm en la pared izquierda (lado del de 40) y 96 cm en la pared del fondo (lado del de 80: 16 cm de hueco + 80). Incluye 2 baldas.');
+  if(isRR(m))n.push('Esquinero a la derecha: el de 40 va delante, en la pared del fondo, y a su lado el de 80 hace la esquina en la pared derecha. Ocupa 94 cm en la pared del fondo (lado del de 40) y 96 cm en la pared derecha (lado del de 80: 16 cm de hueco + 80). Incluye 2 baldas.');
   if(isL80(i))n.push('Módulo de 80 unido al rincón: ancho, alto, fondo y zócalo fijos.');
   if(m.d===28)n.push('Los módulos de 28 cm de fondo incluyen 4 baldas.');
   if(m.h>64&&m.base==='patas')n.push('Los módulos de más de 64 cm deben fijarse a la pared.');
@@ -2055,7 +2056,7 @@ document.addEventListener('click',e=>{
         toast('Esquinero a la derecha: el de 40 delante, en la pared del fondo, y a su lado el de 80 haciendo la esquina en la pared derecha.');}
       else if(v==='rincon'){if(state.mods.some(x=>isRL(x)&&x!==m))return;if(isRR(m)){const nx=state.mods[state.sel+1],part=nx&&nx.w===80&&!isR(nx)?nx:null;state.mods=state.mods.filter(x=>x!==m&&x!==part);state.mods.unshift(...(part?[m,part]:[m]));state.sel=0;}m.side='izq';m.type='rincon';m.items=['balda','barra','balda'];m.custom=false;
         const nx=state.mods[state.sel+1];if(!(nx&&nx.w===80&&nx.d===54&&!isR(nx)))state.mods.splice(state.sel+1,0,newMod({w:80,h:Math.max(204.8,m.h),d:54,color:m.color,finish:m.finish,items:['balda','barra']}));
-        toast('Rincón izquierdo con su módulo de 80 a la derecha. Ocupa 96 cm en la pared izquierda.');}
+        toast('Rincón izquierdo con su módulo de 80 a la derecha. Ocupa 94 cm en la pared izquierda y 96 cm en la del fondo.');}
       else m.type='normal';break;
     case 'w':setDim(m,'w',+v);break;
     case 'h':isR(m)?(m.h=+v):setDim(m,'h',+v);break;
