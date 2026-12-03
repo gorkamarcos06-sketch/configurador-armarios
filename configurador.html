@@ -481,7 +481,16 @@ const topMax=m=>{let h=320;try{const r=room();if(r&&r.on&&r.h)h=r.h;}catch(e){}r
 const topY=m=>!m.top||m.top.y==null?m.h:Math.min(topMax(m),Math.max(m.h,m.top.y));
 const floatDef=m=>{const o=state.mods.filter(x=>x!==m&&!isR(x)).map(x=>x.h+lift(x)-lift(m));return Math.min(topMax(m),Math.max(m.h,...o,m.h<204.8?230.4:m.h));};
 const fullH=m=>hasTop(m)?topY(m)+topH(m):m.h;
-function altMod(m){return {type:'normal',alt:true,w:m.w,h:topH(m),d:54,color:m.color,base:'suelo',finish:m.top.finish||'none',dfin:m.dfin,ifront:m.ifront,items:[],custom:false,leds:{},panels:{},split:false,doorH:null};}
+function altMod(m){let a=m._alt;
+  if(!a){a={type:'normal',alt:true,d:54,base:'suelo',panels:{},split:false,doorH:null};
+    Object.defineProperty(a,'custom',{get:()=>!!(m.top&&m.top.custom),set:v=>{if(m.top)m.top.custom=!!v;},enumerable:true});
+    Object.defineProperty(a,'items',{get:()=>m.top?(m.top.items=m.top.items||[]):[],set:v=>{if(m.top)m.top.items=v;},enumerable:true});
+    Object.defineProperty(a,'leds',{get:()=>m.top?(m.top.leds=m.top.leds||{}):{},set:v=>{if(m.top)m.top.leds=v;},enumerable:true});
+    Object.defineProperty(m,'_alt',{value:a,writable:true,enumerable:false,configurable:true});}
+  return Object.assign(a,{w:m.w,h:topH(m),color:m.color,finish:(m.top&&m.top.finish)||'none',dfin:m.dfin,ifront:m.ifront});}
+/* módulo cuyo interior se está editando: el propio módulo o su altillo */
+const editTop=()=>{const m=state.mods[state.sel];return !!(state.editTop&&m&&hasTop(m));};
+const curM=()=>{const m=state.mods[state.sel];return editTop()?altMod(m):m;};
 const nExt=m=>m.items.filter(t=>t==='cajon_ext').length;
 const extH=m=>nExt(m)*FD;
 const avail=m=>m.h-zH(m)-2*T;
@@ -502,13 +511,13 @@ function linksOK(){const ms=state.mods,c=rIdx(),d=rRIdx();
   if(c>=0){const n=ms[c+1];if(!n||isR(n)||n.w!==80)return false;}
   if(d>=0){const n=ms[d+1];if(!n||isR(n)||n.w!==80)return false;if(c>=0&&d<=c+1)return false;}
   return true;}
-function allowed(m,t){if(isSp(t))return true;if(isR(m))return t==='balda'||t==='barra';return !!ITEMS[t].ok(m);}
+function allowed(m,t){if(isSp(t))return true;if(m.alt&&t==='cajon_ext')return false;if(isR(m))return t==='balda'||t==='barra';return !!ITEMS[t].ok(m);}
 const fits=(m,t)=>allowed(m,t)&&usedReal(m)+hOf(m,t)<=avail(m)+.01;
 function norm(m){let it=[...m.items.filter(t=>t==='cajon_ext'),...m.items.filter(t=>t!=='cajon_ext')];
   const out=[];it.forEach(t=>{if(isSp(t)){const h=Math.round(parseFloat(t.slice(4))*10)/10;if(h<.05)return;const l=out[out.length-1];if(isSp(l))out[out.length-1]='esp:'+Math.round((parseFloat(l.slice(4))+h)*10)/10;else out.push('esp:'+h);}else out.push(t);});
   while(out.length&&isSp(out[out.length-1]))out.pop();m.items=out;}
 /* con puerta abatible la bisagra de abajo choca con un cajón interior abajo del todo (con correderas o sin puerta, sí se puede) */
-const hingeLow=m=>!m.alt&&state.apertura!=='corredera'&&!!m.finish&&m.finish!=='none'&&!(m.doorH&&m.doorPos!=='bottom'&&m.doorH<avail(m)-extH(m)-.1);
+const hingeLow=m=>state.apertura!=='corredera'&&!!m.finish&&m.finish!=='none'&&!(m.doorH&&m.doorPos!=='bottom'&&m.doorH<avail(m)-extH(m)-.1);
 function itemsValid(m){const k=nExt(m);return !(m.items[k]==='cajon_int'&&hingeLow(m));}
 const custom=m=>m.items.some(isSp)||!!m.custom;
 function fixItems(m){m.items=m.items.filter(t=>allowed(m,t));norm(m);while(used(m)>avail(m)+.01)m.items.pop();
@@ -565,7 +574,7 @@ function normAll(){
     if(m.d===28&&!m.items.length)m.items=['balda','balda','balda','balda'];
     if(isR(m)&&m.split)m.split=false;
     if(!DRAWER_FIN.includes(m.dfin))m.dfin='riga_blanca';if(m.w===40&&m.ifront==='vitrificado')m.ifront='blanco';
-    fixItems(m);if(!finOK(m.finish,m))m.finish=m.finish==='none'?'none':'riga_blanca';});
+    fixItems(m);if(hasTop(m))fixItems(altMod(m));if(!finOK(m.finish,m))m.finish=m.finish==='none'?'none':'riga_blanca';});
   if(state.apertura==='corredera'&&slideCheck())state.apertura='abatible';
   if(!HANDLES[state.handle.model])state.handle.model='nino';state.handle.fin=HANDLES[state.handle.model].fin;
 }
@@ -976,7 +985,7 @@ function renderPanel(){
 
 /* ===================== EDITOR DE INTERIOR ===================== */
 function renderInterior(){
-  const i=state.sel,m=state.mods[i],{z:zAll,free}=zones(m),z=zAll.filter(q=>!isSp(q.t)),av=avail(m),us=usedReal(m),pct=Math.min(100,us/av*100);
+  const i=state.sel,M0=state.mods[i],m=curM(),{z:zAll,free}=zones(m),z=zAll.filter(q=>!isSp(q.t)),av=avail(m),us=usedReal(m),pct=Math.min(100,us/av*100);
   const H=m.h,w=m.w,zh=zH(m),base=H-zh-T,inner=m.color==='roble'?'#a98257':'#d9d7d1';
   let el=R(0,0,w,H,colFill(m.color),STROKE)+R(T,T,w-2*T,H-zh-2*T,inner)+(zh?R(T,H-zh,w-2*T,zh,'rgba(0,0,0,.28)'):'')+R(T,H-zh-T,w-2*T,T,colFill(m.color),STROKE)+ledSVG(m,T,w-2*T,H-zh-2*T);
   z.forEach(q=>{const top=base-q.y1,bot=base-q.y0,on=q.k===state.selItem;
@@ -996,7 +1005,8 @@ function renderInterior(){
   const nr=m.items.filter(t=>t==='barra'||t==='abatible').length;
   document.getElementById('interior').innerHTML=`
   <div class="mpick">${state.mods.map((mm,k)=>`<button class="mchip sm" data-act="sel" data-i="${k}" aria-pressed="${k===i}"><svg viewBox="-1 -1 ${mm.w+2} ${mm.h+2}" aria-hidden="true">${faceSVG(mm,0,-1,'interior')}</svg><span><b>${k+1}</b></span></button>`).join('')}</div>
-  <div class="ihead"><button class="collh" data-act="coll" data-v="interior"><span class="num-badge">2</span><h2>Interior del módulo ${i+1}</h2><span class="chev">▾</span></button><span class="dims">${isR(m)?'Rincón · ':''}${w}×${cm(m.h)}×${m.d} cm${zh?' · con zócalo':''}</span></div>
+  <div class="ihead"><button class="collh" data-act="coll" data-v="interior"><span class="num-badge">2</span><h2>Interior ${editTop()?'del altillo del':'del'} módulo ${i+1}</h2><span class="chev">▾</span></button><span class="dims">${isR(m)?'Rincón · ':''}${w}×${cm(m.h)}×${m.d} cm${zh?' · con zócalo':''}</span></div>
+  ${hasTop(M0,i)?`<div class="srow"><span>Editar el interior de</span>${seg('itop',[['mod','Módulo'],['top','Altillo ('+cm(topH(M0))+' cm)']],editTop()?'top':'mod')}</div>`:''}
   <div class="igrid">
     <div class="elev"><svg viewBox="-2 -3 ${w+46} ${H+6}" role="img" aria-label="Alzado interior del módulo">${el}</svg></div>
     <div class="icol">
@@ -1885,7 +1895,7 @@ function redo(){if(!REDO.length)return;UNDO.push(JSON.stringify(pickDesign()));c
 document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;const k=e.key.toLowerCase();
   if((e.ctrlKey||e.metaKey)&&k==='z'&&!e.shiftKey){e.preventDefault();undo();}
   else if((e.ctrlKey||e.metaKey)&&(k==='y'||(k==='z'&&e.shiftKey))){e.preventDefault();redo();}
-  else if((k==='delete'||k==='backspace')&&state.selItem>=0){removeAt(state.mods[state.sel],state.selItem);}});
+  else if((k==='delete'||k==='backspace')&&state.selItem>=0){removeAt(curM(),state.selItem);}});
 function renderTools(){
   const u=document.getElementById('undoBtn'),r=document.getElementById('redoBtn'),d=document.getElementById('dimsBtn');
   if(u){u.disabled=!UNDO.length;r.disabled=!REDO.length;}
@@ -1968,16 +1978,16 @@ document.addEventListener('pointermove',e=>{
     let mk=DRAG.svg.querySelector('#dropmk');if(!mk){mk=document.createElementNS('http://www.w3.org/2000/svg','rect');mk.id='dropmk';mk.setAttribute('fill','#3f7d16');DRAG.svg.append(mk);}
     let bx=0;const order=state.mods.map((m,i)=>i).filter(i=>i!==DRAG.i);order.slice(0,DRAG.to).forEach(i=>bx+=state.mods[i].w);
     const H=Math.max(...state.mods.map(m=>m.h+lift(m)));mk.setAttribute('x',bx-.8);mk.setAttribute('y',-4);mk.setAttribute('width',1.6);mk.setAttribute('height',H+8);}
-  if(DRAG.kind==='zone'){const p=svgPt(DRAG.svg,e),m=state.mods[state.sel],q=zones(m).z.find(q=>q.k===DRAG.k);if(!q||q.t==='cajon_ext')return;const h=q.t==='balda'?3.2:ITEMS[q.t].flex?ITEMS[q.t].h:q.y1-q.y0;DRAG.h=h;DRAG.Y=zoneY(p.y,h)+(ITEMS[q.t].flex?(q.y1-q.y0-h)/2:0);showGhost(DRAG.svg,DRAG.Y,h);}
+  if(DRAG.kind==='zone'){const p=svgPt(DRAG.svg,e),m=curM(),q=zones(m).z.find(q=>q.k===DRAG.k);if(!q||q.t==='cajon_ext')return;const h=q.t==='balda'?3.2:ITEMS[q.t].flex?ITEMS[q.t].h:q.y1-q.y0;DRAG.h=h;DRAG.Y=zoneY(p.y,h)+(ITEMS[q.t].flex?(q.y1-q.y0-h)/2:0);showGhost(DRAG.svg,DRAG.Y,h);}
 });
 document.addEventListener('pointerup',e=>{
   if(!DRAG)return;const d=DRAG;DRAG=null;document.body.classList.remove('dragging');if(!d.on)return;SWALLOW=true;setTimeout(()=>SWALLOW=false,50);
   if(d.kind==='mod2d'){if(d.to!==undefined)moveModule(d.i,d.to);else render();}
-  if(d.kind==='zone'&&d.Y!==undefined)placeAt(state.mods[state.sel],d.k,d.Y);
+  if(d.kind==='zone'&&d.Y!==undefined)placeAt(curM(),d.k,d.Y);
 });
 
 /* ===================== ARRASTRAR EN EL INTERIOR ===================== */
-function zoneGeom(){const m=state.mods[state.sel],{z}=zones(m),base=m.h-zH(m)-T;return {m,z,base};}
+function zoneGeom(){const m=curM(),{z}=zones(m),base=m.h-zH(m)-T;return {m,z,base};}
 function zoneY(ysvg,h){const {base}=zoneGeom();return base-ysvg-h/2;}
 function zoneIndexAt(ysvg,from){const {z,base}=zoneGeom(),hy=base-ysvg;let k=0;z.forEach(q=>{if(q.k!==from&&hy>(q.y0+q.y1)/2)k++;});return k;}
 function showGhost(svg,Y,h){const {m,base}=zoneGeom();const list=layoutAbs(m),floor=extTop(list);const y=Math.max(floor,Math.min(avail(m)-h,floor+Math.round((Y-floor)/SNAP)*SNAP));
@@ -1987,11 +1997,11 @@ function showZoneMk(svg,to,from){const {m,z,base}=zoneGeom();const rest=z.filter
   if(to>0){const q=rest[Math.min(to,rest.length)-1];hy=q?q.y1-(from!==undefined&&from<q.k?(z[from].y1-z[from].y0):0):0;}
   let mk=svg.querySelector('#zonemk');if(!mk){mk=document.createElementNS('http://www.w3.org/2000/svg','rect');mk.id='zonemk';mk.setAttribute('fill','#3f7d16');svg.append(mk);}
   mk.setAttribute('x',0);mk.setAttribute('width',m.w);mk.setAttribute('y',base-hy-.8);mk.setAttribute('height',1.6);}
-function moveItem(from,to){const m=state.mods[state.sel],b=JSON.stringify(pickDesign()),snap=JSON.stringify(m.items);
+function moveItem(from,to){const m=curM(),b=JSON.stringify(pickDesign()),snap=JSON.stringify(m.items);
   const [t]=m.items.splice(from,1);m.items.splice(Math.min(to,m.items.length),0,t);norm(m);
   if(!itemsValid(m)){m.items=JSON.parse(snap);toast('Con puerta abatible el cajón interior no puede ir abajo del todo: choca con la bisagra. Abajo solo zapatero deslizante o cesta extraíble.');render();return;}
   state.selItem=m.items.indexOf(t);trackUndo(b);render();}
-function insertItem(t,to){const m=state.mods[state.sel];if(!fits(m,t)){toast(allowed(m,t)?'No cabe: quita algún elemento.':(ITEMS[t].why||'No disponible en este módulo.'));return;}
+function insertItem(t,to){const m=curM();if(!fits(m,t)){toast(allowed(m,t)?'No cabe: quita algún elemento.':(ITEMS[t].why||'No disponible en este módulo.'));return;}
   const b=JSON.stringify(pickDesign()),snap=JSON.stringify(m.items);m.items.splice(Math.min(to,m.items.length),0,t);norm(m);
   let bal=false;if(!itemsValid(m)){m.items.splice(nExt(m),0,'balda');bal=true;if(!itemsValid(m)||used(m)>avail(m)+.01){m.items=JSON.parse(snap);toast('No queda sitio para el cajón y la balda que lleva debajo.');render();return;}}
   state.selItem=m.items.lastIndexOf(t);if(bal)setTimeout(()=>toast('Cajón añadido sobre una balda: abajo del todo chocaría con la bisagra de la puerta.','Deshacer',undo));trackUndo(b);render();toast(`${ITEMS[t].name} añadido.`,'Deshacer',undo);}
@@ -2047,7 +2057,7 @@ function goStep(k){k=Math.max(0,Math.min(STEPS.length-1,k));state.step=k;
   render();const el=document.getElementById('side');if(el&&el.getBoundingClientRect().top<0)el.scrollIntoView({behavior:'smooth',block:'start'});}
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el||el.disabled||el.tagName==='INPUT')return;
-  const a=el.dataset.act,v=el.dataset.v,m=state.mods[state.sel];
+  const a=el.dataset.act,v=el.dataset.v,m=['isel','iadd','iup','idown','idel','led','ifront'].includes(el.dataset.act)?curM():state.mods[state.sel];
   const snap=JSON.stringify(m.items),_before=JSON.stringify(pickDesign());
   switch(a){
     case 'undo':undo();return;
@@ -2055,7 +2065,7 @@ document.addEventListener('click',e=>{
     case 'moveall':state.moveAll=!state.moveAll;render();if(state.moveAll)toast('Arrastra el armario en el visor 3D para colocarlo donde quieras.');return;
     case 'dims':state.dims=state.dims===false;render();return;
     case 'cam':camView(v);return;
-    case 'sel':if(state.sel!==+el.dataset.i)state.selItem=-1;state.sel=+el.dataset.i;break;
+    case 'sel':if(state.sel!==+el.dataset.i){state.selItem=-1;state.editTop=false;}state.sel=+el.dataset.i;break;
     case 'view':state.view=v;break;
     case 'ap':state.apertura=v;break;
     case 'sfin':state.slideFin=v;break;
@@ -2123,6 +2133,7 @@ document.addEventListener('click',e=>{
     case 'dguide':{const g=GUIDE[+v];if(g&&!g.cur){Object.assign(m,g.t,{items:[...g.t.items]});m.ackOpen=false;toast(`Listo: ${g.n} cajón${g.n>1?'es':''}, módulo de ${cm(g.h)} ${baseTxt(g.base)}. ${g.res}.`);}break;}
     case 'dfix':if(v==='open'){m.ackOpen=true;}else{const f=FIXES[+v];if(f){Object.assign(m,{h:f.t.h,base:f.t.base,finish:f.t.finish,items:[...f.t.items],doorH:f.t.doorH||null,doorPos:f.t.doorPos||m.doorPos});m.ackOpen=false;toast('Listo: '+f.txt+'. Puerta de '+f.res+' cm.');}}break;
     case 'isel':state.selItem=state.selItem===+v?-1:+v;break;
+    case 'itop':state.editTop=v==='top';state.selItem=-1;break;
     case 'iadd':{if(!fits(m,v))return;if(v==='cajon_ext')m.ackOpen=false;
       if(!custom(m)){if(v==='cajon_ext'){const k=nExt(m);m.items.splice(k,0,v);state.selItem=k;}
         else{const k=state.selItem>=0&&m.items[state.selItem]!=='cajon_ext'?state.selItem+1:m.items.length;m.items.splice(k,0,v);state.selItem=k;}break;}
