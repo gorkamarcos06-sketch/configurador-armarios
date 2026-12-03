@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#3f7d16">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Modula Hogar">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modula Hogar · Armarios a medida</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sala de exposición 3D fija a pantalla completa; al bajar, la cámara pasa de un mueble a otro y cada uno se abre. Las fichas cortas pasan por encima. */
+:root{
+  --bg:#e6e8e3; --bg2:#dadcd5; --fg:#1b1f1a; --muted:#596157; --accent:#3f7d16; --card:rgba(250,251,248,.86); --line:#c3c8bf;
+  --f-display:"Bricolage Grotesque","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.6 var(--f-body);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.bar{position:fixed;top:0;left:0;right:0;z-index:20;padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;pointer-events:none}
+.brand{font:800 1.05rem var(--f-display);letter-spacing:-.01em;pointer-events:auto;text-decoration:none;display:flex;align-items:center;gap:8px}
+.brand i{width:14px;height:14px;background:var(--accent);display:inline-block;clip-path:polygon(0 100%,0 35%,50% 0,100% 35%,100% 100%)}
+.go{pointer-events:auto;font:500 .85rem var(--f-body);text-decoration:none;padding:8px 14px;border:1px solid var(--fg);border-radius:999px;background:var(--card)}
+.go:hover,.go:focus-visible{background:var(--fg);color:var(--bg);outline:none}
+
+.story{position:relative}
+.stage{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden}
+#scene{position:absolute;inset:0;display:block;width:100%;height:100%}
+.nav{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);display:flex;justify-content:center;pointer-events:none}
+.nav ol{display:flex;gap:4px;margin:0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:999px;font:500 .74rem var(--f-body)}
+.nav li{padding:5px 11px;border-radius:999px;color:var(--muted);white-space:nowrap;transition:background .25s,color .25s}
+.nav li.on{background:var(--fg);color:var(--bg)}
+
+.steps{position:relative;margin-top:-100vh;margin-top:-100dvh;z-index:5;pointer-events:none}
+.step{min-height:150vh;display:flex;align-items:center}
+.step:first-child{min-height:130vh;align-items:flex-start;padding-top:22vh}
+.right{justify-content:flex-end}
+.card{pointer-events:auto;max-width:360px;background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:6px;padding:22px 24px}
+.eyebrow{font:500 .72rem var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
+h1,h2{font-family:var(--f-display);font-weight:800;letter-spacing:-.025em;line-height:.98;margin:0 0 14px;text-wrap:balance}
+h1{font-size:clamp(2.4rem,5.6vw,4.2rem);max-width:12ch}
+h2{font-size:clamp(1.7rem,3.2vw,2.4rem)}
+.qual{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.qual li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start;font-size:.95rem}
+.qual li::before{content:"";width:14px;height:14px;margin-top:4px;border-radius:50%;background:var(--sw,var(--accent));box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.dims{margin:14px 0 0;font:500 .78rem var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+
+.after{position:relative;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding-block:72px 56px}
+.after .in{max-width:1080px;margin:0 auto}
+.after h2{font-size:clamp(2rem,4vw,3rem);max-width:16ch}
+.lead{color:var(--muted);max-width:56ch;margin:0 0 30px}
+.mats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:14px;margin-bottom:40px}
+.mat{background:var(--bg2);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.mat .sw{height:92px}
+.mat div{padding:12px 14px}
+.mat b{display:block;font:600 .95rem var(--f-body)}
+.mat span{display:block;font-size:.84rem;color:var(--muted);line-height:1.45;margin-top:2px}
+.cta{display:inline-flex;align-items:center;gap:10px;background:var(--accent);color:#fff;text-decoration:none;font:600 1rem var(--f-body);padding:14px 22px;border-radius:4px}
+.cta:hover,.cta:focus-visible{filter:brightness(1.08);outline:2px solid var(--fg);outline-offset:2px}
+@media (max-width:640px){
+  .step,.step.right,.step:first-child{align-items:flex-end;padding-top:0;padding-bottom:84px}
+  .card{padding:18px;max-width:none}
+  .nav li{padding:5px 8px}
+  .nav li span{display:none}
+}
+</style>
+</head>
+<body>
+
+
+<header class="bar wrap">
+  <a class="brand" href="#top"><i aria-hidden="true"></i>Modula Hogar</a>
+  <a class="go" href="#configurador" data-cfg>Abrir el configurador</a>
+</header>
+
+<main id="top">
+<section class="story" id="story">
+  <div class="stage">
+    <canvas id="scene" aria-label="Sala con cuatro muebles del configurador en 3D que se abren al bajar"></canvas>
+    <nav class="nav" aria-hidden="true"><ol id="nav"><li class="on">1<span> · Armario</span></li><li>2<span> · Esquinero</span></li><li>3<span> · Cómoda</span></li><li>4<span> · Correderas</span></li></ol></nav>
+  </div>
+  <div class="steps wrap">
+    <div class="step"><div class="card">
+      <p class="eyebrow">Armario con altillos</p>
+      <h1>Hecho para durar y para mirarlo</h1>
+      <ul class="qual">
+        <li style="--sw:#f2f2ee">Puertas y cajones Newport blanco, con marco</li>
+        <li style="--sw:#c7a254">Pomos Lima latón dorado</li>
+        <li style="--sw:#ffffff">Estructura blanca de 1,6 cm y bisagras amortiguadas</li>
+        <li style="--sw:#e9e4da">Altillos de 38,4 cm: uno flotante sobre el hueco abierto</li>
+        <li style="--sw:#d9d7d1">Cajonera de cuatro cajones de 25,6 cm</li>
+      </ul>
+      <p class="dims">80 + 80 + 80 · 240 × 268,8 × 54 cm</p>
+    </div></div>
+    <div class="step right"><div class="card">
+      <p class="eyebrow">Esquinero</p>
+      <h2>La esquina, aprovechada entera</h2>
+      <ul class="qual">
+        <li style="--sw:#f2f2ee">Puertas Newport blanco, con marco</li>
+        <li style="--sw:#c9a074">Casco efecto roble</li>
+        <li style="--sw:#c7a254">Tiradores Inspire dorado</li>
+        <li style="--sw:#86957f">Rincón de 94 cm por el lado del 40 y 96 cm por el del 80</li>
+      </ul>
+      <p class="dims">154 cm en la pared izquierda + 156 cm en el fondo · 230,4 cm de alto</p>
+    </div></div>
+    <div class="step"><div class="card">
+      <p class="eyebrow">Cómoda</p>
+      <h2>Ocho cajones sobre patas</h2>
+      <ul class="qual">
+        <li style="--sw:#c9a074">Dos módulos de 80 × 102,4 × 54 en efecto roble</li>
+        <li style="--sw:#d6d3cb">Frentes de cajón Vienne lino: cuatro cajones encajan justos en 102,4 cm</li>
+        <li style="--sw:#c7a254">Pomos Lima latón y patas Leo doradas</li>
+      </ul>
+      <p class="dims">160 × 117,2 × 54 cm</p>
+    </div></div>
+    <div class="step right"><div class="card">
+      <p class="eyebrow">Puertas correderas</p>
+      <h2>Tres hojas que no ocupan sitio</h2>
+      <ul class="qual">
+        <li style="--sw:#c9a074">Correderas Riga efecto roble de 4 paneles</li>
+        <li style="--sw:#b9bcbf">Perfiles inox y guía con amortiguador de 180 cm</li>
+        <li style="--sw:#f2f1ec">Tres módulos de 60 × 230,4 × 54 en blanco</li>
+        <li style="--sw:#e8e6df">Cajones interiores, baldas y barras</li>
+      </ul>
+      <p class="dims">180 × 230,4 × 54 cm</p>
+    </div></div>
+  </div>
+</section>
+
+<section class="after wrap" id="materiales">
+  <div class="in">
+    <p class="eyebrow">Acabados</p>
+    <h2>Los nueve acabados de puerta del configurador</h2>
+    <p class="lead">Todos los muebles de esta página se montan con los módulos del configurador: casco blanco o efecto roble, anchos de 40, 60 y 80 cm, cuatro alturas y tres fondos.</p>
+    <div class="mats">
+      <div class="mat"><div class="sw" style="background:#f0f0ec"></div><div><b>Riga blanca</b><span>Lisa, blanco mate</span></div></div>
+      <div class="mat"><div class="sw" style="background:repeating-linear-gradient(92deg,#c9a074 0 9px,#bf9466 9px 11px,#cfa77c 11px 22px)"></div><div><b>Riga efecto roble</b><span>Veta de roble</span></div></div>
+      <div class="mat"><div class="sw" style="background:repeating-linear-gradient(180deg,#f2f2ef 0 30px,#cfcfca 30px 32px)"></div><div><b>Lucerna blanco</b><span>Con ranuras horizontales</span></div></div>
+      <div class="mat"><div class="sw" style="background:linear-gradient(135deg,#ffffff,#ecece8 55%,#fbfbf9)"></div><div><b>Sevilla blanco brillante</b><span>Lacado brillo</span></div></div>
+      <div class="mat"><div class="sw" style="background:#56635a"></div><div><b>Vienne gris verde</b><span>Mate</span></div></div>
+      <div class="mat"><div class="sw" style="background:#d6d3cb"></div><div><b>Vienne lino</b><span>Mate</span></div></div>
+      <div class="mat"><div class="sw" style="background:linear-gradient(#f2f2ee,#f2f2ee) padding-box,#e0e0da;border:10px solid #e2e2dc"></div><div><b>Newport blanco</b><span>Con marco</span></div></div>
+      <div class="mat"><div class="sw" style="background:linear-gradient(135deg,#dfe7e9,#b9c5c8 50%,#eef2f3)"></div><div><b>Espejo</b><span>Luna completa</span></div></div>
+      <div class="mat"><div class="sw" style="background:linear-gradient(135deg,#43484b,#1f1f1f 60%,#353a3c)"></div><div><b>Vidrio negro Samara</b><span>Tirador integrado</span></div></div>
+    </div>
+    <a class="cta" href="#configurador" data-cfg>Diseñar mi armario →</a>
+  </div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/geometries/RoundedBoxGeometry.js"></script>
+<script>
+(()=>{
+const cv=document.getElementById('scene');
+const fail=()=>{cv.replaceWith(Object.assign(document.createElement('p'),{textContent:'Tu navegador no puede mostrar la vista 3D.',style:'position:absolute;inset:auto 0 50%;text-align:center'}));};
+if(!window.THREE){fail();return;}
+let renderer;try{renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});}catch(e){fail();return;}
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+if(THREE.RoomEnvironment){const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new THREE.RoomEnvironment(),.04).texture;}
+const cam=new THREE.PerspectiveCamera(32,1,10,6000);
+scene.add(new THREE.HemisphereLight(0xffffff,0x9a9a92,.35));
+const sun=new THREE.DirectionalLight(0xfff4e6,1.1);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-260,right:260,top:300,bottom:-200,near:50,far:1600});sun.shadow.bias=-.0004;scene.add(sun,sun.target);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(8000,4000),new THREE.ShadowMaterial({opacity:.15}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+
+/* ---------- materiales ---------- */
+const C=h=>new THREE.Color(h).convertSRGBToLinear();
+function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647;}
+function veneer(base,dark,seed,knots){const c=document.createElement('canvas');c.width=512;c.height=2048;const g=c.getContext('2d'),r=rng(seed);
+  const lam=[0,150,330,512];for(let k=0;k<3;k++){const t=r();g.fillStyle=`hsl(${base[0]+t*4},${base[1]+t*8}%,${base[2]-t*7}%)`;g.fillRect(lam[k],0,lam[k+1]-lam[k],2048);}
+  for(let i=0;i<520;i++){const x=r()*512,a=.04+r()*.14,w=.4+r()*1.8;g.strokeStyle=`rgba(${dark[0]+r()*30|0},${dark[1]+r()*20|0},${dark[2]+r()*14|0},${a})`;g.lineWidth=w;g.beginPath();
+    for(let y=0;y<=2048;y+=48){const xx=x+Math.sin(y*.004+i*.7)*(3+r()*5);y?g.lineTo(xx,y):g.moveTo(xx,y);}g.stroke();}
+  for(let n=0;n<knots;n++){const x=40+r()*430,y=200+r()*1600;for(let k=8;k>0;k--){g.strokeStyle=`rgba(${dark[0]},${dark[1]},${dark[2]},${.05+.02*k})`;g.lineWidth=1;g.beginPath();g.ellipse(x,y,k*1.6,k*5,0,0,Math.PI*2);g.stroke();}}
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t;}
+function knit(base){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),r=rng(base.charCodeAt(1)*97+base.charCodeAt(3));g.fillStyle=base;g.fillRect(0,0,128,128);
+  for(let y=0;y<128;y+=4)for(let x=0;x<128;x+=4){g.fillStyle=`rgba(${r()>.5?255:0},${r()>.5?255:0},${r()>.5?255:0},.05)`;g.fillRect(x,y,3,3);}
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(4,2);return t;}
+const M={
+  white:new THREE.MeshStandardMaterial({color:C('#f2f1ec'),roughness:.6}),
+  inner:new THREE.MeshStandardMaterial({color:C('#e8e6df'),roughness:.75}),
+  back:new THREE.MeshStandardMaterial({color:C('#e3e1d9'),roughness:.85}),
+  oak:new THREE.MeshStandardMaterial({map:veneer([31,34,63],[96,62,32],11,3),roughness:.52}),
+  /* acabados del configurador */
+  riga_blanca:new THREE.MeshStandardMaterial({color:C('#f0f0ec'),roughness:.55}),
+  vienne_gris:new THREE.MeshStandardMaterial({color:C('#56635a'),roughness:.62}),
+  vienne_lino:new THREE.MeshStandardMaterial({color:C('#d6d3cb'),roughness:.66}),
+  newport:new THREE.MeshStandardMaterial({color:C('#f2f2ee'),roughness:.5}),
+  samaraFrame:new THREE.MeshStandardMaterial({color:C('#1f1f1f'),roughness:.4,metalness:.3}),
+  samaraGlass:new THREE.MeshPhysicalMaterial({color:C('#43484b'),roughness:.04,transparent:true,opacity:.62,envMapIntensity:1.6,depthWrite:false}),
+  plinth:new THREE.MeshStandardMaterial({color:C('#e6e5df'),roughness:.7}),
+  black:new THREE.MeshStandardMaterial({color:C('#262626'),roughness:.35,metalness:.6}),
+  dorado:new THREE.MeshStandardMaterial({color:C('#c7a254'),roughness:.3,metalness:.9}),
+  inox:new THREE.MeshStandardMaterial({color:C('#b9bcbf'),roughness:.28,metalness:.9}),
+  led:new THREE.MeshStandardMaterial({color:C('#fff2d6'),emissive:C('#ffd9a0'),emissiveIntensity:2.2}),
+  hanger:new THREE.MeshStandardMaterial({color:C('#b89067'),roughness:.5}),
+  ceramic:new THREE.MeshStandardMaterial({color:C('#e9e5dd'),roughness:.35}),
+  leafA:new THREE.MeshStandardMaterial({color:C('#2f5a34'),roughness:.55,side:THREE.DoubleSide}),
+  shade:new THREE.MeshStandardMaterial({color:C('#efe6d2'),emissive:C('#ffdca8'),emissiveIntensity:.5,roughness:.9,side:THREE.DoubleSide})
+};
+const FAB=['#2f3f52','#c9c2b4','#8a4b3e','#e9e4da','#55634f','#6e7f91','#b7a07e','#3a3a3a'].map(h=>new THREE.MeshStandardMaterial({map:knit(h),roughness:.95}));
+
+/* ---------- utilidades (todo en cm) ---------- */
+const T=1.6,Z=9.6,DT=1.8,FD=25.6,TOPH=38.4;
+function mk(w,h,d,mat,round){const geo=round&&THREE.RoundedBoxGeometry?new THREE.RoundedBoxGeometry(w,h,d,3,Math.min(round,d/2-.01,w/2-.01)):new THREE.BoxGeometry(w,h,d);
+  const m=new THREE.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;return m;}
+function at(o,x,y,z,parent){o.position.set(x,y,z);parent.add(o);return o;}
+/* tiradores del configurador: Nino negro 16,8 · Inspire 8,1 · pomo Lima Ø 2 */
+function bar(len,vertical,mat=M.black){const g=new THREE.Group(),b=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,len,16),mat);b.castShadow=true;if(!vertical)b.rotation.z=Math.PI/2;b.position.z=2.1;g.add(b);
+  const e=Math.max(len-2.2,len*.78)/2;[-1,1].forEach(s=>{const f=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,2.1,10),mat);f.rotation.x=Math.PI/2;f.position.set(vertical?0:s*e,vertical?s*e:0,1.05);g.add(f);});return g;}
+const nino=v=>bar(16.8,v,M.black),inspire=v=>bar(8.1,v,M.dorado);
+function lima(){const g=new THREE.Group(),r=1,k=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.7,20),M.dorado);k.rotation.x=Math.PI/2;k.position.z=2.2;k.castShadow=true;const s=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,1.8,10),M.dorado);s.rotation.x=Math.PI/2;s.position.z=.9;g.add(k,s);return g;}
+/* frentes según acabado: Newport lleva marco; Samara es marco negro con cristal */
+function front(w,h,fin){const g=new THREE.Group();
+  if(fin==='newport'){const fr=Math.min(7,w*.15,h*.12);g.add(mk(w,h,DT*.55,M.newport,.2));
+    [[w,fr,0,h/2-fr/2],[w,fr,0,-h/2+fr/2],[fr,h-2*fr,-w/2+fr/2,0],[fr,h-2*fr,w/2-fr/2,0]].forEach(([a,b,x,y])=>at(mk(a,b,DT,M.newport,.25),x,y,.0,g));
+    g.children[0].position.z=-DT*.22;return g;}
+  if(fin==='samara'){const fr=2.5;[[w,fr,0,h/2-fr/2],[w,fr,0,-h/2+fr/2],[fr,h,-w/2+fr/2,0],[fr,h,w/2-fr/2,0]].forEach(([a,b,x,y])=>at(mk(a,b,DT,M.samaraFrame),x,y,0,g));
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(w-2*fr+.6,h-2*fr+.6,.5),M.samaraGlass));return g;}
+  g.add(mk(w,h,DT,fin==='riga_roble'?M.oak:M[fin],.3));return g;}
+
+/* cada mueble guarda sus partes móviles: puertas que giran, cajones que salen, baldas que asoman y correderas */
+function newModel(){return {g:new THREE.Group(),swing:[],pull:[],slide:[],glide:[]};}
+function carcass(md,x0,w,H,D,o={}){const g=md.g,cx=x0+w/2,iw=w-2*T,cm=o.color==='roble'?M.oak:M.white,zh=o.legs?0:Z;
+  at(mk(T,H,D,cm),x0+T/2,H/2,0,g);if(!o.noRight)at(mk(T,H,D,cm),x0+w-T/2,H/2,0,g);
+  at(mk(iw,T,D,cm),cx,H-T/2,0,g);at(mk(iw,T,D-2,cm),cx,zh+T/2,-1,g);
+  if(zh)at(mk(iw,Z,T,cm),cx,Z/2,D/2-4,g);
+  at(mk(iw,H-zh-2*T,.3,M.back),cx,(H+zh)/2,-D/2+.6,g);}
+function shelf(md,cx,y,iw,D,items,mov=true){const s=new THREE.Group();s.add(mk(iw-.4,T,D-4,M.white));(items||[]).forEach(f=>s.add(f));at(s,cx,y,-1,md.g);if(mov)md.slide.push({o:s,z0:-1,d:10});return s;}
+function folded(n,seed,w=28,d=30){const r=rng(seed+1),out=[];for(let j=0;j<n;j++){const f=mk(w,5.2,d,FAB[(seed+j*3)%FAB.length],1.4);f.position.set((r()-.5)*2,T/2+2.6+j*5.4,-2+(r()-.5)*2);f.rotation.y=(r()-.5)*.08;out.push(f);}return out;}
+function boxItem(w,h,d,col,x,y,z){const b=mk(w,h,d,new THREE.MeshStandardMaterial({map:knit(col),roughness:.95}),1.2);b.position.set(x,T/2+h/2+(y||0),z||-3);return b;}
+function rail(md,cx,y,iw,seed,mov=true){const g=new THREE.Group(),rb=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,iw,16),M.black);rb.rotation.z=Math.PI/2;rb.castShadow=true;g.add(rb);
+  const r=rng(seed+1);let x=-iw/2+5,n=0;while(x<iw/2-5){const len=70+r()*48,wd=2.2+r()*2.2;
+    const h=new THREE.Mesh(new THREE.TorusGeometry(2.2,.25,6,12,Math.PI),M.hanger);h.position.set(x,-1.2,0);h.rotation.y=Math.PI/2;g.add(h);
+    const s=mk(wd,len,40,FAB[(n*3+seed)%FAB.length],.8);s.position.set(x,-4-len/2,0);g.add(s);x+=wd+2.2+r()*1.4;n++;}
+  at(g,cx,y,0,md.g);if(mov)md.slide.push({o:g,z0:0,d:16});return g;}
+/* puerta abatible: gira sobre su arista exterior delantera y como mucho 90°, así nunca invade la puerta de al lado */
+function door(md,x,hingeLeft,w,h,y,D,fin,handle){const pv=new THREE.Group(),leaf=front(w,h,fin);leaf.position.set(hingeLeft?w/2:-w/2,0,-DT/2);pv.add(leaf);
+  if(handle&&fin!=='samara'){const hd=handle(true);hd.position.set(hingeLeft?w-4:-w+4,0,0);pv.add(hd);}
+  at(pv,x,y,D/2+DT+.1,md.g);md.swing.push({o:pv,s:hingeLeft?-1:1});return pv;}
+function drawer(md,cx,y,fw,fh,D,fin,handle){const g=new THREE.Group(),fr=front(fw,fh,fin);g.add(fr);
+  const box=mk(fw-6,Math.min(14,fh-6),D-10,M.inner);box.position.set(0,-3,-(D-10)/2-1);g.add(box);
+  if(handle){const hb=handle(false);hb.position.set(0,fh/2-5,DT/2);g.add(hb);}
+  const z=D/2+DT/2+.1;at(g,cx,y,z,md.g);md.pull.push({o:g,z0:z,d:Math.min(40,D-12)});return g;}
+
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),seg=(p,a,b)=>clamp((p-a)/(b-a));
+/* se abre por capas: puertas, después cajones y por último lo que hay en las baldas */
+function animate(md,t){
+  const a=ease(seg(t,0,.45)),c=ease(seg(t,md.slideFrom??.6,1));
+  md.swing.forEach(d=>d.o.rotation.y=d.s*1.55*a);
+  md.glide.forEach(d=>d.o.position.x=d.x0+d.dx*ease(seg(t,d.t0,d.t1)));
+  md.pull.forEach((d,k)=>d.o.position.z=d.z0+d.d*ease(seg(t,(md.pullFrom??.3)+(k%4)*.06,(md.pullFrom??.3)+.4+(k%4)*.06)));
+  md.slide.forEach(d=>d.o.position.z=d.z0+d.d*c);}
+
+/* ---------- 1. armario blanco Newport con altillos: dos columnas de 80, cajonera de 102,4 y altillo flotante encima del hueco ---------- */
+function altillo(md,x0,w,y,D){const sub={g:new THREE.Group()};carcass(sub,x0,w,TOPH,D,{legs:true});sub.g.position.y=y;md.g.add(sub.g);
+  const h=38.1,dy=y+TOPH/2;if(w===80){door(md,x0+.15,true,39.7,h,dy,D,'newport',lima);door(md,x0+w-.15,false,39.7,h,dy,D,'newport',lima);}
+  else door(md,x0+.15,true,w-.3,h,dy,D,'newport',lima);}
+function model1(){const md=newModel(),H=230.4,D=54,g=md.g;
+  [[-120,80],[40,80]].forEach(([x0,w])=>carcass(md,x0,w,H,D));carcass(md,-40,80,102.4,D,{legs:true});
+  const dh=H-Z-.3,dy=Z+dh/2;
+  /* columna izquierda: barra larga y balda arriba */
+  shelf(md,-80,200,76.8,D,[boxItem(30,22,36,'#e9e4da',-18),boxItem(30,22,36,'#c9c2b4',16)]);rail(md,-80,192,76.8,3);
+  shelf(md,-80,Z+T+30,76.8,D,[boxItem(34,22,34,'#b9c4cf',-16)]);
+  door(md,-120+.15,true,39.7,dh,dy,D,'newport',lima);door(md,-40-.15,false,39.7,dh,dy,D,'newport',lima);
+  /* columna derecha: baldas con ropa doblada */
+  [44,84,124,164,200].forEach((y,k)=>shelf(md,80,y,76.8,D,folded(2+k%3,k*3+2).map(f=>(f.position.x+=(k%2?-17:17),f))));
+  door(md,40+.15,true,39.7,dh,dy,D,'newport',lima);door(md,120-.15,false,39.7,dh,dy,D,'newport',lima);
+  /* cajonera de 4 cajones Newport con pomos dorados */
+  for(let k=0;k<4;k++)drawer(md,0,FD*k+FD/2,79.7,FD-.3,D,'newport',()=>lima());
+  /* hueco abierto entre la cajonera y el altillo flotante */
+  const top=102.4;[boxItem(10,26,20,'#c7a254',-26,0,-8),boxItem(14,30,18,'#e9e4da',-12,0,-10),boxItem(30,4,22,'#56635a',18,0,-6),boxItem(26,4,20,'#c9c2b4',18,4,-6)].forEach(b=>{b.position.y+=top-T/2;g.add(b);});
+  const lamp=new THREE.Group();at(new THREE.Mesh(new THREE.CylinderGeometry(1,3,22,16),M.dorado),0,11,0,lamp);at(new THREE.Mesh(new THREE.CylinderGeometry(6,9,12,24,1,true),M.white),0,26,0,lamp);lamp.position.set(26,top,-8);g.add(lamp);
+  const lp=new THREE.PointLight(0xffd29a,.6,90,2);lp.position.set(26,top+24,4);g.add(lp);
+  /* altillos: dos apoyados y uno flotante, todos alineados a 230,4 */
+  [-120,-40,40].forEach(x0=>altillo(md,x0,80,H,D));
+  return md;}
+
+/* ---------- 2. esquinero: rincón de 40 en la pared izquierda + 80 en el fondo (a 16 cm), y un 60 a cada lado ---------- */
+function model2(){const md=newModel(),H=230.4,D=54,g=md.g,o={color:'roble'};
+  carcass(md,-62,80,H,D,o);carcass(md,18,60,H,D,o);
+  shelf(md,-22,200,76.8,D);rail(md,-22,190,76.8,3);shelf(md,-22,Z+T+30,76.8,D,[boxItem(32,22,34,'#b7a07e',-17),boxItem(32,22,34,'#3a3a3a',17)]);
+  [55,100,145,190].forEach((y,k)=>shelf(md,48,y,56.8,D,folded(2+(k%2),k+4,30,32)));
+  const dh=230.4-Z-.3,y0=Z+dh/2;
+  /* el 80 solo lleva la puerta derecha (la izquierda queda detrás del rincón); el 60 abre hacia su lado derecho para no cruzarse */
+  door(md,18-.15,false,39.7,dh,y0,D,'newport',inspire);door(md,78-.15,false,59.7,dh,y0,D,'newport',inspire);
+  const side=newModel();carcass(side,0,60,H,D,o);carcass(side,60,40,H,D,{...o,noRight:true});
+  shelf(side,30,200,56.8,D);rail(side,30,190,56.8,7);shelf(side,80,120,36.8,D,folded(3,2));shelf(side,80,170,36.8,D,folded(2,6));
+  door(side,.15,true,59.7,dh,y0,D,'newport',inspire);door(side,60+.15,true,39.7,dh,y0,D,'newport',null);
+  side.g.rotation.y=Math.PI/2;side.g.position.set(-51,0,127);g.add(side.g);
+  md.swing.push(...side.swing);md.slide.push(...side.slide);
+  return md;}
+
+/* ---------- 3. cómoda: dos módulos 80 × 102,4 × 54 efecto roble, 4 cajones Vienne lino cada uno, patas Leo doradas ---------- */
+function model3(){const md=newModel(),H=102.4,D=54,leg=14.8,g=md.g,body=newModel();body.g.position.y=leg;g.add(body.g);
+  [[-80,80],[0,80]].forEach(([x0,w])=>{carcass(body,x0,w,H,D,{color:'roble',legs:true});
+    for(let k=0;k<4;k++)drawer(body,x0+w/2,FD*k+FD/2,79.7,FD-.3,D,'vienne_lino',()=>lima());
+    body.pull.slice(-4).forEach((d,k)=>{folded(1,k*2+(x0?3:0),56,D-16).forEach(f=>{f.position.y-=4;f.position.z=-(D-10)/2;d.o.add(f);});});
+    [[x0+4,-D/2+4],[x0+w-4,-D/2+4],[x0+4,D/2-4],[x0+w-4,D/2-4]].forEach(([x,z])=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(1.6,.9,leg,16),M.dorado);l.castShadow=true;at(l,x,leg/2,z,g);});});
+  md.pull.push(...body.pull);md.pullFrom=0;
+  const top=leg+H;const lb=new THREE.Mesh(new THREE.CylinderGeometry(5,6,22,24),M.ceramic);lb.castShadow=true;at(lb,-52,top+11,-8,g);
+  at(new THREE.Mesh(new THREE.CylinderGeometry(9,13,16,28,1,true),M.shade),-52,top+29,-8,g);const ll=new THREE.PointLight(0xffd7a0,.6,120,2);ll.position.set(-52,top+26,-8);g.add(ll);
+  const vase=new THREE.Mesh(new THREE.CylinderGeometry(4.5,3.2,20,20),M.ceramic);vase.castShadow=true;at(vase,50,top+10,-10,g);
+  const r=rng(4);for(let k=0;k<7;k++){const h=30+r()*24,lf=new THREE.Mesh(new THREE.ConeGeometry(2.4,h,4),M.leafA);lf.scale.z=.2;const a=r()*6.28;lf.position.set(50+Math.cos(a)*1.5,top+20+h/2,-10+Math.sin(a)*1.5);lf.rotation.set(Math.sin(a)*.25,r()*3,Math.cos(a)*.25);lf.castShadow=true;g.add(lf);}
+  [['#2f3f52',3.2],['#c9c2b4',2.6],['#8a4b3e',3]].reduce((y,[c,h])=>{const b=mk(22,h,16,new THREE.MeshStandardMaterial({color:C(c),roughness:.8}));at(b,8,top+y+h/2,-6,g);b.rotation.y=(r()-.5)*.2;return y+h;},0);
+  return md;}
+
+/* ---------- 4. correderas Riga efecto roble de 4 paneles, perfiles inox, 3 módulos de 60 ---------- */
+function model4(){const md=newModel(),H=230.4,D=54,g=md.g;
+  [[-90,60],[-30,60],[30,60]].forEach(([x0,w],i)=>{carcass(md,x0,w,H,D);const cx=x0+w/2,mov=i===2;
+    /* solo se mueve lo del módulo que queda descubierto al final (el de la derecha) */
+    if(i===0){rail(md,cx,195,56.8,2,false);shelf(md,cx,205,56.8,D,null,false);}
+    if(i===1){[60,100,140,180].forEach((y,k)=>shelf(md,cx,y,56.8,D,folded(2+k%2,k+11,32,32),false));}
+    if(i===2){rail(md,cx,195,56.8,6,mov);shelf(md,cx,205,56.8,D,null,false);shelf(md,cx,Z+T+64,56.8,D,folded(2,3,32,32),mov);
+      for(let k=0;k<2;k++){const dr=new THREE.Group();dr.add(mk(53.8,22.5,1.6,M.white,.2));const bx=mk(50,14,D-12,M.inner);bx.position.set(0,-3,-(D-12)/2-.8);dr.add(bx);const hb=bar(8.1,false,M.black);hb.position.set(0,6,.8);dr.add(hb);
+        const z=D/2-4;at(dr,cx,Z+T+12+k*25.6,z,g);md.pull.push({o:dr,z0:z,d:30});}}});
+  md.pullFrom=.72;md.slideFrom=.82;
+  /* guía arriba y abajo (kit 180 cm) */
+  at(mk(181,3,8,M.inox),0,H+1.5,D/2+4,g);at(mk(181,1.2,8,M.inox),0,.6,D/2+4,g);
+  /* hojas de 60,5 × 224,4: la 1 y la 3 en el carril de atrás, la 2 delante */
+  const ph=224.4;function panel(x,z){const pv=new THREE.Group(),w=60.5,pf=1.2;
+    for(let k=0;k<4;k++)at(mk(w-2*pf,ph/4-.35,1.6,M.oak),0,-ph/2+ph/8+k*ph/4,0,pv);
+    at(mk(pf,ph,2.4,M.inox),-w/2+pf/2,0,0,pv);at(mk(pf,ph,2.4,M.inox),w/2-pf/2,0,0,pv);
+    for(let k=1;k<4;k++)at(mk(w-2*pf,.5,1.9,M.inox),0,-ph/2+k*ph/4,0,pv);
+    at(pv,x,ph/2+3,z,g);return pv;}
+  panel(-60,D/2+3);const p2=panel(0,D/2+6.4),p3=panel(60,D/2+3);
+  md.glide.push({o:p2,x0:0,dx:-59.5,t0:0,t1:.35},{o:p3,x0:60,dx:-60,t0:.3,t1:.65});
+  return md;}
+
+/* ---------- sala ---------- */
+const models=[model1(),model2(),model3(),model4()];
+const SPOT=[{x:0,ty:134,rad:760,az:.42},{x:520,ty:112,rad:660,az:.62},{x:1000,ty:66,rad:520,az:.35},{x:1440,ty:112,rad:600,az:-.4}];
+models.forEach((md,i)=>{md.g.position.x=SPOT[i].x;scene.add(md.g);});
+
+/* ---------- scroll ---------- */
+const story=document.getElementById('story'),navEls=[...document.querySelectorAll('#nav li')];
+function progress(){const r=story.getBoundingClientRect(),h=story.offsetHeight-innerHeight;return h>0?clamp(-r.top/h):0;}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let P=0;const L=(a,b,t)=>a+(b-a)*t,tmp=new THREE.Vector3();
+function pose(p,time){
+  const n=models.length,f=clamp(p*n,0,n-.0001),i=Math.floor(f),u=f-i;
+  /* la cámara llega al mueble en el primer cuarto de su tramo y después lo abre */
+  const arr=i===0?1:ease(seg(u,0,.24)),A=SPOT[Math.max(0,i-1)],B=SPOT[i];
+  models.forEach((md,k)=>animate(md,k<i?1:k===i?seg(u,.28,.9):0));
+  const narrow=innerWidth<700,x=L(A.x,B.x,arr),ty=L(A.ty,B.ty,arr),az=L(A.az,B.az,arr)+(reduce?0:Math.sin(time*.00018)*.04),rad=L(A.rad,B.rad,arr)*(narrow?1.6:1);
+  const sideOf=k=>narrow?0:(k%2?-1:1)*SPOT[k].rad*Math.min(.17,innerWidth/8000),side=L(sideOf(Math.max(0,i-1)),sideOf(i),arr),el=.14;
+  const right=new THREE.Vector3(Math.cos(az),0,-Math.sin(az));
+  cam.position.set(x+Math.sin(az)*rad*Math.cos(el),ty+10+Math.sin(el)*rad,Math.cos(az)*rad*Math.cos(el)).addScaledVector(right,-side);
+  cam.lookAt(tmp.set(x,narrow?ty-40:ty,0).addScaledVector(right,-side));
+  sun.position.set(x-260,520,420);sun.target.position.set(x,80,0);
+  navEls.forEach((s,k)=>s.classList.toggle('on',k===i));
+}
+function size(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+new ResizeObserver(size).observe(cv);size();
+function loop(time){const target=progress();P+=(target-P)*(reduce?1:.12);if(Math.abs(target-P)<1e-4)P=target;pose(P,time);renderer.render(scene,cam);requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+})();
+</script>
+
+<style>
+#cfgWrap{position:fixed;inset:0;z-index:1000;background:#fff;display:none}
+#cfgWrap.on{display:block}#cfgWrap iframe{border:0;width:100%;height:100%;display:block}
+#cfgBack{position:fixed;left:14px;bottom:14px;z-index:1001;display:none;font:600 .85rem/1 system-ui,sans-serif;padding:10px 14px;border-radius:999px;border:1px solid #d6d6cf;background:#fff;color:#1d1f1b;box-shadow:0 4px 14px rgba(0,0,0,.12);cursor:pointer}
+#cfgWrap.on~#cfgBack{display:block}
+</style>
+<div id="cfgWrap" role="dialog" aria-label="Configurador de armarios"></div><button id="cfgBack" type="button">← Volver al inicio</button>
+
+<script>
+(function(){const wrap=document.getElementById('cfgWrap');
+function open(push){if(!wrap.firstChild){const f=document.createElement('iframe');f.title='Configurador de armarios';f.src='configurador.html';wrap.append(f);}
+  wrap.classList.add('on');document.documentElement.style.overflow='hidden';if(push&&location.hash!=='#configurador')history.pushState(null,'','#configurador');}
+function close(){wrap.classList.remove('on');document.documentElement.style.overflow='';}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-cfg]');if(a){e.preventDefault();open(true);}});
+document.getElementById('cfgBack').addEventListener('click',()=>{if(location.hash==='#configurador')history.back();else close();});
+addEventListener('popstate',()=>{location.hash==='#configurador'?open(false):close();});
+if(location.hash==='#configurador')open(false);})();
+</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
