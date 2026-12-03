@@ -454,6 +454,8 @@ const cm=n=>String(Math.round(n*10)/10).replace('.',',');
 const isR=m=>m.type==='rincon';
 
 /* ===================== ESTADO ===================== */
+/* barra con luz LED a batería y sensor (82675013): extensible de 55,8 a 70,8 cm, solo cabe en el hueco de 56,8 del módulo de 60 */
+const ledBarOK=m=>!isR(m)&&m.w===60;
 const newMod=o=>Object.assign({bv:2,type:'normal',w:60,h:204.8,d:54,color:'blanco',base:'zocalo',finish:'riga_blanca',dfin:'riga_blanca',ifront:'blanco',split:false,panels:{},leds:{},items:['balda','barra']},o);
 let state={step:0,room:{on:false,w:240,h:250,lw:150},apertura:'abatible',slideFin:'riga_blanca',slideProf:'blanco',handle:{model:'nino',fin:'negro'},legFin:'negro',view:'3d',sel:1,selItem:-1,mods:[
   newMod({type:'rincon',w:40,color:'roble',finish:'riga_blanca',items:['balda','barra','balda']}),
@@ -568,7 +570,7 @@ function normAll(){
   if(dd>=0){const r=ms[dd];r.w=40;r.d=54;if(r.h<204.8)r.h=204.8;r.base='zocalo';
     let n=ms[dd+1];if(!n||isR(n)){n=newMod({color:r.color});ms.splice(dd+1,0,n);}
     Object.assign(n,{type:'normal',w:80,h:r.h,d:54,base:'zocalo'});}
-  ms.forEach(m=>{if(!m.bv){if(custom(m))m.items=m.items.flatMap(t=>t==='barra'?['esp:80.4','barra']:[t]);m.bv=2;}m.panels=m.panels||{};m.leds=m.leds||{};m.dfin=m.dfin||'riga_blanca';m.ifront=m.ifront||'blanco';
+  ms.forEach(m=>{if(!m.bv){if(custom(m))m.items=m.items.flatMap(t=>t==='barra'?['esp:80.4','barra']:[t]);m.bv=2;}m.panels=m.panels||{};m.leds=m.leds||{};if(m.leds.barra&&!ledBarOK(m))m.leds.barra=false;m.dfin=m.dfin||'riga_blanca';m.ifront=m.ifront||'blanco';
     if(!isR(m)&&!modOK(m.w,m.h,m.d))setDim(m,'h',m.h);
     if(m.h<204.8&&m.base==='zocalo')m.base='suelo';
     if(m.d===28&&!m.items.length)m.items=['balda','balda','balda','balda'];
@@ -654,7 +656,7 @@ const LM={
  'prof|2|gris':['86365092',53.99],
  'door|lucerna|40|102.4':['97395313',44.99],'door|samara|60|102.4':['91776654',129],'slide|newport|80':['84988446',103],'efr|riga_roble|60':['84601041',9.99],
  'leo|blanco':['85186286',6.29],'leo|negro':['85186287',6.29],'balda|blanco|40|38':['84600871',14.49],'balda|roble|40|38':['84600873',12.79],'refuerzo':['84990242',3.99],
- 'led|techo':['98207028',25.99],'led|lateral':['97568375',19.99],'led|conv':['97568365',27.99],'led|barra':['98602370',53.99]
+ 'led|techo':['98207028',25.99],'led|lateral':['97568375',19.99],'led|conv':['97568365',27.99],'led|barra':['82675013',32.23]
 };
 const lm=(k,fb)=>{const v=LM[k];return v?{u:v[1],ref:v[0]}:{u:fb,ref:null};};
 
@@ -698,12 +700,12 @@ function bom(mods,lots=true){
         add('Cajones',`Frente cajón interior ${m.w} × 22,5 · ${IFRONT[m.ifront].toLowerCase()}`,1,X(`ifr|${m.ifront}|${m.w}`,P.ifr[m.w]+(m.ifront==='vitrificado'?6:0)));return;}
       if(t==='cajon_ext'){add('Cajones',`Estructura cajón interior/exterior ${m.w} × 25,6 × ${m.d===54?54:38} · blanco`,1,X(`estr|${m.w}|${m.d===54?54:38}`,P.estr[m.w]));
         add('Cajones',`Frente cajón exterior ${FIN[m.dfin].name} ${m.w} × 25,6`,1,X(`efr|${m.dfin}|${m.w}`,P.efr[m.w]*P.efin[m.dfin]));nHandleDrawers++;return;}
+      if(t==='barra'&&(m.leds||{}).barra&&ledBarOK(m)){add('Accesorios interiores','Barra de armario con luz LED a batería y sensor integrado · extensible 55,8–70,8 cm',1,X('led|barra',32.23));return;}
       const ak={refuerzo:'refuerzo',barra:'barra|'+m.w,cesta_comp:'cesta_comp|'+m.w,pantalonero:'pantalonero|'+m.w,perchero:'perchero',zap_desl:'zap_desl|'+m.w,zap_fijo:'zap_fijo|'+m.w,cesta_lat:'cesta_lat',abatible:'abatible'}[t];
       add('Accesorios interiores',`${it.name} ${it.dim(m)}`,1,ak?X(ak,it.p(m)):it.p(m));});
     const L=m.leds||{},nr=m.items.filter(t=>t==='barra'||t==='abatible').length;
     if(L.techo)add('Iluminación LED','Luminaria LED Pyxis negra 2,3 m · blanco cálido (techo)',1,X('led|techo',P.led.techo[isR(m)?40:m.w]));
     if(L.lateral){add('Iluminación LED','Tira LED 24V SOB blanco cálido 3 m (laterales)',1,X('led|lateral',P.led.lat[m.h]));ledConv=true;}
-    if(L.barra&&nr)add('Iluminación LED','Kit barra de armario LUXE con LED integrada, negro',nr,X('led|barra',P.led.bar[isR(m)?40:m.w]));
   });
   if(ledConv)add('Iluminación LED','Convertidor SOB y PYXIS 24V 60W',1,X('led|conv',27.99));
   Object.entries(shelves).forEach(([n,s])=>lots?add('Baldas',n,Math.ceil(s.n/2),s.u,s.ref):add('Baldas',n.replace('Set 2 baldas','Balda'),s.n,s.u/2,s.ref));
@@ -761,7 +763,7 @@ function item2D(t,ix,iw,top,bot,m,mx,mw,led){
   switch(t){
     case 'balda':s+=R(ix,bot-T,iw,T,fill,STROKE)+R(ix,bot,iw,.5,'rgba(0,0,0,.15)');break;
     case 'barra':s+=(led?R(ix,top+6.3,iw,Math.min(45,h-8),'url(#ledglow)'):'')+garments(top+6.6,Math.min(85,h-9),CLOTH)+R(ix,top+5,iw,1.3,BLK,'rx=".6"')+(led?R(ix+1,top+6.3,iw-2,.6,'#fff6dc'):'')+R(ix,top+3.5,1.2,3,BLK)+R(ix+iw-1.2,top+3.5,1.2,3,BLK);break;
-    case 'abatible':{const ry=top+8;s+=(led?R(ix+2,ry+1.3,iw-4,Math.min(40,h-12),'url(#ledglow)')+R(ix+3,ry+1.3,iw-6,.6,'#fff6dc'):'')+garments(ry+1.6,Math.min(70,h-12),CLOTH.slice(2))
+    case 'abatible':{const ry=top+8;s+=(false?R(ix+2,ry+1.3,iw-4,Math.min(40,h-12),'url(#ledglow)')+R(ix+3,ry+1.3,iw-6,.6,'#fff6dc'):'')+garments(ry+1.6,Math.min(70,h-12),CLOTH.slice(2))
       +R(ix+.3,top+18,2.4,12,BLK,'rx=".6"')+R(ix+iw-2.7,top+18,2.4,12,BLK,'rx=".6"')
       +`<path d="M${ix+1.5} ${top+19}L${ix+3} ${ry}M${ix+iw-1.5} ${top+19}L${ix+iw-3} ${ry}" stroke="${BLK}" stroke-width=".9"/>`
       +R(ix+2,ry,iw-4,1.3,BLK,'rx=".6"')+`<path d="M${ix+iw/2} ${ry+1.3}v${Math.min(30,h-14)}" stroke="${BLK}" stroke-width=".4"/>`;break;}
@@ -1002,7 +1004,7 @@ function renderInterior(){
   const pal=GROUPS.map(g=>{const ts=Object.keys(ITEMS).filter(t=>ITEMS[t].g===g);
     return `<div class="pgroup"><span class="tlabel">${g}</span><div class="pal">${ts.map(t=>{const it=ITEMS[t],ok=fits(m,t),why=!allowed(m,t)?(isR(m)?'No en el rincón':it.why||'No disponible'):(!ok?'No cabe':'');
       return `<button class="pitem" draggable="${ok}" data-act="iadd" data-v="${t}" ${ok?'':'disabled'} title="${it.name} · ${it.dim(m)}"><span class="ico">${itemIcon(t,m)}</span><b>${it.name}</b><small>${why||eur.format(it.p(m))}</small></button>`;}).join('')}</div></div>`;}).join('');
-  const nr=m.items.filter(t=>t==='barra'||t==='abatible').length;
+  const nr=ledBarOK(m)?m.items.filter(t=>t==='barra').length:0;
   document.getElementById('interior').innerHTML=`
   <div class="mpick">${state.mods.map((mm,k)=>`<button class="mchip sm" data-act="sel" data-i="${k}" aria-pressed="${k===i}"><svg viewBox="-1 -1 ${mm.w+2} ${mm.h+2}" aria-hidden="true">${faceSVG(mm,0,-1,'interior')}</svg><span><b>${k+1}</b></span></button>`).join('')}</div>
   <div class="ihead"><button class="collh" data-act="coll" data-v="interior"><span class="num-badge">2</span><h2>Interior ${editTop()?'del altillo del':'del'} módulo ${i+1}</h2><span class="chev">▾</span></button><span class="dims">${isR(m)?'Rincón · ':''}${w}×${cm(m.h)}×${m.d} cm${zh?' · con zócalo':''}</span></div>
@@ -1013,7 +1015,7 @@ function renderInterior(){
       <div class="cap"><div class="capbar"><span style="width:${pct}%"></span></div><small><b>${cm(us)}</b> de ${cm(av)} cm ocupados${av-us<6?' · lleno: quita un elemento para añadir otro':''}${nExt(m)?` · ${nExt(m)} cajón(es) exterior(es) de 25,6`:''}</small></div>
       ${m.ackOpen?'':assistHTML(m)}
       <div class="ledrow"><span class="ledico" aria-hidden="true"></span><span class="ledtxt"><b>Iluminación LED</b><small>Luz cálida (no incluida en el catálogo)</small></span>
-        <div class="seg">${LEDS.map(([k,l])=>{const dis=k==='barra'&&!nr;return `<button data-act="led" data-v="${k}" aria-pressed="${!!(m.leds||{})[k]&&!dis}" ${dis?'disabled title="Añade una barra"':''}>${l}</button>`;}).join('')}</div></div>
+        <div class="seg">${LEDS.map(([k,l])=>{const dis=k==='barra'&&!nr;return `<button data-act="led" data-v="${k}" aria-pressed="${!!(m.leds||{})[k]&&!dis}" ${dis?`disabled title="${ledBarOK(m)?'Añade una barra':'La barra con luz (55,8–70,8 cm) solo cabe en módulos de 60'}"`:''}>${l}</button>`;}).join('')}</div></div>
       <p class="draghint">Arrastra cualquier elemento del catálogo al dibujo y suéltalo a la altura que quieras. Arrastra los del dibujo para moverlos libremente (se ajustan a los agujeros cada 3,2 cm). Supr borra el seleccionado.</p>
       ${z.length?`<ol class="ilist">${list}</ol>`:'<p class="empty">Hueco vacío. Arrastra elementos del catálogo al dibujo.</p>'}
     </div>
@@ -1375,7 +1377,7 @@ function interior3D(g,m,i){
         garments3D(g,i,T,iw,ry,Math.min(85,h-10),D,qi);break;}
       case 'abatible':{const ry=y1-9,p=new THREE.Group();g.add(p);
         cyl(.9,iw-5,M.black,i,p,'x',cx,ry,D/2+2,.6);
-        if((m.leds||{}).barra){ledStrip(p,iw-7,.3,.9,cx,ry-.95,D/2+2);ledLight(p,cx,ry-8,D/2+8,1.5);}
+        if(false){ledStrip(p,iw-7,.3,.9,cx,ry-.95,D/2+2);ledLight(p,cx,ry-8,D/2+8,1.5);}
         [T+1.4,w-T-1.4].forEach(sx=>{add(2.6,14,6,sx,y1-22,D/2-6,M.black);const a=cyl(.5,22,M.black,i,p,null,sx<cx?sx+1.2:sx-1.2,ry-9,D/2-2);a.rotation.x=.55;});
         cyl(.3,Math.min(28,h-16),M.black,i,p,null,cx,ry-Math.min(28,h-16)/2,D/2+4);add(4,1.2,1.2,cx,ry-Math.min(28,h-16),D/2+4,M.black);
         garments3D(p,i,T+2,iw-4,ry,Math.min(70,h-14),D,qi+3);break;}
