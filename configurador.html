@@ -475,12 +475,13 @@ const lift=m=>m.base==='patas'?LEG:0;
 /* altillo: módulo de 38,4 encima de un módulo de 204,8 o 230,4 de fondo 54, con su propia puerta */
 const canTop=(m,i)=>!isR(m)&&!m.alt&&m.d===54&&!(i>=0&&isL80(i));
 const hasTop=(m,i=state.mods.indexOf(m))=>!!(m.top&&canTop(m,i));
-const TOPH=38.4;
-const topMax=m=>{let h=320;try{const r=room();if(r&&r.on&&r.h)h=r.h;}catch(e){}return Math.max(m.h,Math.floor(h-TOPH-lift(m)));};
+const TOPH=38.4,TOPHS=[38.4,102.4];
+const topH=m=>m&&m.top&&m.top.h===102.4?102.4:TOPH;
+const topMax=m=>{let h=320;try{const r=room();if(r&&r.on&&r.h)h=r.h;}catch(e){}return Math.max(m.h,Math.floor(h-topH(m)-lift(m)));};
 const topY=m=>!m.top||m.top.y==null?m.h:Math.min(topMax(m),Math.max(m.h,m.top.y));
 const floatDef=m=>{const o=state.mods.filter(x=>x!==m&&!isR(x)).map(x=>x.h+lift(x)-lift(m));return Math.min(topMax(m),Math.max(m.h,...o,m.h<204.8?230.4:m.h));};
-const fullH=m=>hasTop(m)?topY(m)+TOPH:m.h;
-function altMod(m){return {type:'normal',alt:true,w:m.w,h:TOPH,d:54,color:m.color,base:'suelo',finish:m.top.finish||'none',dfin:m.dfin,ifront:m.ifront,items:[],custom:false,leds:{},panels:{},split:false,doorH:null};}
+const fullH=m=>hasTop(m)?topY(m)+topH(m):m.h;
+function altMod(m){return {type:'normal',alt:true,w:m.w,h:topH(m),d:54,color:m.color,base:'suelo',finish:m.top.finish||'none',dfin:m.dfin,ifront:m.ifront,items:[],custom:false,leds:{},panels:{},split:false,doorH:null};}
 const nExt=m=>m.items.filter(t=>t==='cajon_ext').length;
 const extH=m=>nExt(m)*FD;
 const avail=m=>m.h-zH(m)-2*T;
@@ -796,10 +797,10 @@ function moduleSVG(m,x,i,view,Hmax){
   const L=lift(m);
   let s=`<g class="mod" data-act="sel" data-i="${i}" transform="translate(0 ${Hmax-m.h-L})">`;
   s+=faceSVG(m,x,i,view);
-  const TP=hasTop(m,i)?TOPH+topY(m)-m.h:0;if(TP)s+=`<g transform="translate(0 ${-TP})">${faceSVG(altMod(m),x,i,view)}</g>`;
+  const TP=hasTop(m,i)?topH(m)+topY(m)-m.h:0;if(TP)s+=`<g transform="translate(0 ${-TP})">${faceSVG(altMod(m),x,i,view)}</g>`;
   if(L){const lc=HCOL[state.legFin]||'#222';s+=`<path d="M${x+2} ${m.h}l1.5 ${L}h1.4l.6 -${L}zM${x+m.w-2} ${m.h}l-1.5 ${L}h-1.4l-.6 -${L}z" fill="${lc}"/>`;}
   if(i===state.sel)s+=R(x-1.2,-1.2-TP,m.w+2.4,m.h+TP+2.4+L,'none','style="stroke:var(--accent)" stroke-width=".9" stroke-dasharray="3 1.5"');
-  if(state.dims!==false)s+=TXT(x+m.w/2,m.h+L+8,`${isR(m)?'rincón ':''}${m.w}×${cm(m.h)}${TP?(TP>TOPH+.05?' · altillo a '+cm(topY(m)+lift(m)):' + '+cm(TP)):''}`)+TXT(x+m.w/2,m.h+L+13.5,`fondo ${m.d}`);
+  if(state.dims!==false)s+=TXT(x+m.w/2,m.h+L+8,`${isR(m)?'rincón ':''}${m.w}×${cm(m.h)}${TP?(TP>topH(m)+.05?' · altillo a '+cm(topY(m)+lift(m)):' + '+cm(TP)):''}`)+TXT(x+m.w/2,m.h+L+13.5,`fondo ${m.d}`);
   return s+'</g>';
 }
 function renderCanvas(){
@@ -953,12 +954,12 @@ function renderPanel(){
         ${m.doorH&&m.doorH<R-.1?`<div class="srow"><span>La puerta va</span>${seg('dpos',[['top','Arriba'],['bottom','Abajo']],m.doorPos==='bottom'?'bottom':'top')}<small class="mini">El resto (${cm(R-m.doorH)} cm) queda abierto.</small></div>`:''}</div>`;})():''}
   </div>`}
   ${guideHTML(m,i)}
-  ${canTop(m,i)?`<div class="field"><span class="tlabel">Altillo · módulo ${m.w} × 38,4 × 54${m.top?` · total ${cm(fullH(m)+lift(m))} cm`:''}</span>${seg('top',[['no','Sin altillo'],['si','Con altillo']],m.top?'si':'no')}
-    ${m.top?`<div class="srow"><span>Puerta del altillo</span>${seg('tfin',[['none','Sin puerta']].concat(Object.keys(FIN).filter(f=>!FIN[f].hs||FIN[f].hs.includes(TOPH)).map(f=>[f,FIN[f].name])),m.top.finish||'none')}</div><div class="srow"><span>Posición</span>${seg('tpos',[['on','Apoyado encima'],['float','Flotante (colgado)']],m.top.y!=null&&topY(m)>m.h+.05?'float':'on')}</div>
+  ${canTop(m,i)?`<div class="field"><span class="tlabel">Altillo · módulo ${m.w} × ${cm(topH(m))} × 54${m.top?` · total ${cm(fullH(m)+lift(m))} cm`:''}</span>${seg('top',[['no','Sin altillo'],['si','Con altillo']],m.top?'si':'no')}
+    ${m.top?`<div class="srow"><span>Puerta del altillo</span>${seg('tfin',[['none','Sin puerta']].concat(Object.keys(FIN).filter(f=>!FIN[f].hs||FIN[f].hs.includes(topH(m))).map(f=>[f,FIN[f].name])),m.top.finish||'none')}</div><div class="srow"><span>Altura del altillo</span>${seg('th',TOPHS.map(h=>[h,cm(h)+' cm']),topH(m))}</div><div class="srow"><span>Posición</span>${seg('tpos',[['on','Apoyado encima'],['float','Flotante (colgado)']],m.top.y!=null&&topY(m)>m.h+.05?'float':'on')}</div>
     ${m.top.y!=null&&topY(m)>m.h+.05?`<label class="rng">Altura de la base del altillo: <b>${cm(topY(m)+lift(m))} cm</b> · hueco libre <b>${cm(topY(m)-m.h)} cm</b><input type="range" id="tY" min="${m.h}" max="${topMax(m)}" step="0.1" value="${topY(m)}"></label>
     <div class="srow"><button class="btn" data-act="tpos" data-v="align">Alinear con los demás altillos</button></div>
     <small class="mini">Flotante: el altillo va colgado a la pared con escuadras y deja un hueco abierto encima del módulo (estantería, TV, escritorio…).</small>`:''}
-    <small class="mini">El altillo ${m.top.y!=null&&topY(m)>m.h+.05?'va colgado':'va atornillado encima del módulo'} y lleva su propia puerta${m.w===80?' (2 puertas de 39,7 × 38,1)':` de ${m.w===60?'59,7':'39,7'} × 38,1`}.</small>`:''}</div>`:''}
+    <small class="mini">El altillo ${m.top.y!=null&&topY(m)>m.h+.05?'va colgado':'va atornillado encima del módulo'} y lleva su propia puerta${m.w===80?' (2 puertas de 39,7 × '+cm(topH(m)-.3)+')':` de ${m.w===60?'59,7':'39,7'} × ${cm(topH(m)-.3)}`}.</small>`:''}</div>`:''}
   ${m.items.includes('cajon_ext')?`<div class="field"><span class="tlabel">Frente de cajón exterior</span><div class="chips">${DRAWER_FIN.map(f=>`<button class="fchip" data-act="dfin" data-v="${f}" aria-pressed="${m.dfin===f}"><span style="background:${finFill(f).startsWith('url')?'#c69a69':finFill(f)}"></span>${FIN[f].name}</button>`).join('')}</div></div>`:''}
   ${m.items.includes('cajon_int')?`<div class="field"><span class="tlabel">Frente de cajón interior</span>${seg('ifront',Object.entries(IFRONT).map(([k,l])=>[k,l,k==='vitrificado'&&m.w===40,'No existe para módulos de 40']),m.ifront)}</div>`:''}
   ${!isR(m)&&m.d!==28?`<div class="field"><span class="tlabel">Paneles laterales de acabado</span>${seg('panel',[['l','Izquierdo'],['r','Derecho']].map(([k,l])=>[k,l]),'')}</div>`.replace(/aria-pressed="false"/g,'').replace(/data-v="l"/,`data-v="l" aria-pressed="${!!m.panels.l}"`).replace(/data-v="r"/,`data-v="r" aria-pressed="${!!m.panels.r}"`):''}
@@ -1438,7 +1439,7 @@ function buildModule(g,m,i,ctr){
   if(m.d!==28&&!isR(m))['l','r'].forEach(sd=>{if((m.panels||{})[sd])add(1.9,H,D,sd==='l'?-.95:w+.95,H/2,D/2,finMat(pf));});
   if(lift(m)){const lm=M['h_'+state.legFin]||M.h_negro;[[3,3],[w-3,3],[3,D-3],[w-3,D-3]].forEach(([lx,lz])=>{
     const l=new THREE.Mesh(new THREE.CylinderGeometry(1.1,.6,LEG,10),lm);l.position.set(lx,-LEG/2,lz);l.castShadow=true;l.userData.i=i;g.add(l);});}
-  const TP=!m.alt&&hasTop(m,i)?TOPH+topY(m)-H:0;
+  const TP=!m.alt&&hasTop(m,i)?topH(m)+topY(m)-H:0;
   if(TP){const tg=new THREE.Group();tg.position.y=topY(m);g.add(tg);buildModule(tg,altMod(m),i,ctr);}
   return [new THREE.Vector3(-.8,-.2-lift(m),-.8),new THREE.Vector3(w+.8,H+TP+.8,D+6)];
 }
@@ -2087,7 +2088,8 @@ document.addEventListener('click',e=>{
     case 'finish':m.finish=v;break;
     case 'top':m.top=v==='si'?{y:m.h<204.8?floatDef(m):null,finish:(m.top&&m.top.finish)||(m.finish!=='none'&&(!FIN[m.finish].hs||FIN[m.finish].hs.includes(TOPH))?m.finish:'riga_blanca')}:null;break;
     case 'tfin':if(m.top)m.top.finish=v;break;
-    case 'tpos':if(m.top){if(v==='on')m.top.y=null;else if(v==='align'){const o=state.mods.filter(x=>x!==m&&hasTop(x)).map(x=>topY(x)+lift(x)-lift(m));m.top.y=o.length?Math.max(m.h,Math.min(topMax(m),Math.max(...o))):floatDef(m);}else m.top.y=m.top.y!=null&&m.top.y>m.h?m.top.y:(floatDef(m)>m.h+1?floatDef(m):Math.min(topMax(m),m.h+40));}break;
+    case 'th':if(m.top){m.top.h=+v===102.4?102.4:null;const f=m.top.finish;if(f&&f!=='none'&&FIN[f]&&FIN[f].hs&&!FIN[f].hs.includes(topH(m)))m.top.finish='riga_blanca';if(m.top.y!=null){const o=state.mods.filter(x=>x!==m&&!isR(x)).map(x=>fullH(x)+lift(x)-lift(m));const tgt=o.length?Math.max(...o):m.h+topH(m);m.top.y=Math.max(m.h,Math.min(topMax(m),tgt-topH(m)));}}break;
+    case 'tpos':if(m.top){if(v==='on')m.top.y=null;else if(v==='align'){const o=state.mods.filter(x=>x!==m&&hasTop(x)).map(x=>topY(x)+topH(x)+lift(x)-lift(m));m.top.y=o.length?Math.max(m.h,Math.min(topMax(m),Math.max(...o)-topH(m))):floatDef(m);}else m.top.y=m.top.y!=null&&m.top.y>m.h?m.top.y:(floatDef(m)>m.h+1?floatDef(m):Math.min(topMax(m),m.h+40));}break;
     case 'dfin':m.dfin=v;break;
     case 'ifront':m.ifront=v;break;
     case 'panel':m.panels[v]=!m.panels[v];break;
